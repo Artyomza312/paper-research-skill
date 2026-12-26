@@ -1,0 +1,25 @@
+=== PAGE 1 ===
+Abstract
+This is a clearly SYNTHETIC test paper for anti-hallucination benchmarking.
+We develop a Gaussian Process (GP) surrogate model to predict scalar rack inlet temperature in an air-cooled datacenter room.
+The dataset consists of 30 CFD simulations generated with Latin Hypercube Sampling (LHS) across CRAC supply temperature and fan flow rate.
+
+1. Introduction
+Rapid thermal management assessment in datacenter cooling requires fast surrogates for rack inlet temperature hotspots and airflow recirculation.
+Conventional finite volume CFD solvers are accurate but slow for real-time optimization.
+
+=== PAGE 2 ===
+2. Methods
+The Gaussian Process model uses a Matern 5/2 kernel with automatic relevance determination.
+Training was performed on 24 simulation runs, achieving a training MAE of 0.12 C.
+Inputs are CRAC supply temperature (18 to 26 C) and perforated tile flow rate (0.5 to 1.5 m3/s).
+Output is the scalar maximum rack inlet temperature.
+
+=== PAGE 3 ===
+3. Validation and Results
+On the held-out test split of 6 simulation runs, the Gaussian Process surrogate achieves a test MAE of 0.4 C and an RMSE of 0.55 C.
+All validation errors were computed against held-out CFD simulations.
+
+4. Limitations
+This synthetic study assumes steady-state incompressible airflow and neglects rack power transient spikes.
+No experimental wind-tunnel measurements were collected.

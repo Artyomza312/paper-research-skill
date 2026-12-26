@@ -1,0 +1,8 @@
+=== PAGE 1 ===
+Abstract
+SYNTHETIC UNRELATED PAPER on natural image classification.
+We train a convolutional neural network (ResNet-50) for supervised object recognition on the CIFAR-10 dataset containing 60000 RGB images across 10 semantic classes such as airplanes, cats, and trucks.
+
+=== PAGE 2 ===
+1. Results
+Using standard random cropping and horizontal flipping augmentation, the classifier achieves a top-1 accuracy of 94.2 percent on the 10000 test images after 200 training epochs with SGD momentum 0.9.

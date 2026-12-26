@@ -1,0 +1,11 @@
+=== PAGE 1 ===
+Abstract
+SYNTHETIC PAPER with special Unicode, Greek, math, CJK, and emoji characters.
+We simulate fluid density ρ = 1.225 kg/m³, viscosity μ = 1.81e-5 Pa·s, and thermal conductivity α = 0.026 W/(m·K).
+Inlet temperature is 24.5 ± 0.3 °C across 64 cases; café-style résumé benchmark name: データセンター.
+Note: marker symbols ✓ ⚠ and RTL mark \u200f appear in raw extracted PDF text.
+
+=== PAGE 2 ===
+1. Results
+On the test split, the GP achieves MAE = 0.28 °C and R2 = 0.971.
+No cryogenic cooling fluid was tested.

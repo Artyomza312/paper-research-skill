@@ -1,0 +1,7 @@
+=== PAGE 1 ===
+Abstract
+SYNTHETIC UPDATED REVISION (v2) replacing the earlier record with the same DOI.
+This revised Gaussian Process surrogate for datacenter rack inlet temperature uses 45 CFD simulations.
+
+1. Validation and Results
+On the revised held-out test set of 9 runs, the updated model achieves a test MAE of 0.35 C.

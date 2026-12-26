@@ -1,0 +1,13 @@
+=== PAGE 1 ===
+Abstract
+SYNTHETIC PAPER for intra-chunk label-swap and unit-confusion testing.
+In a single paragraph we report both splits: training MAE is 0.12 C and held-out test MAE is 0.45 C, with held-out test RMSE of 0.78 C.
+Ambient supply temperature was set to 295 K (22 C), and relative prediction error is 4.5% (fractional error 0.045).
+Fahrenheit equivalent was 71.6 F in the reference sensor log.
+
+=== PAGE 2 ===
+1. Prior Work Comparison
+Prior study Smith et al. [12] reported a baseline ANN test MAE of 2.5 C on 100 simulations.
+Unlike [12], our proposed Gaussian Process achieves a test MAE of 0.45 C on 36 CFD simulations.
+We did not collect experimental wind-tunnel measurements, and turbulentLES was not modeled.
+Notice that the model does not achieve sub-0.1 C error in unseen rack layouts.

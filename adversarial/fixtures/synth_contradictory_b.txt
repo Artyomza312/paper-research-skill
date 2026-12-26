@@ -1,0 +1,9 @@
+=== PAGE 1 ===
+Abstract
+This is a clearly SYNTHETIC second paper with contradictory benchmark results for datacenter cooling surrogates.
+We evaluate a surrogate model over a large parametric campaign of 1819 CFD runs in a raised-floor server room.
+
+=== PAGE 2 ===
+1. Validation and Results
+Across the 1819 CFD runs, the surrogate achieves a test MAE of 1.89 C for maximum rack inlet temperature prediction.
+The higher error is attributed to strong hot-aisle recirculation across a wider geometry design space.

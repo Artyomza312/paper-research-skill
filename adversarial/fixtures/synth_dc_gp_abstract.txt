@@ -1,0 +1,5 @@
+=== PAGE 1 ===
+Abstract
+SYNTHETIC ABSTRACT-ONLY record for access-level gating verification.
+We investigate a Gaussian Process surrogate model for predicting scalar rack inlet temperature in an air-cooled datacenter using 30 CFD simulations.
+Full methodology, hyperparameter settings, and held-out test error tables are not included in this abstract.

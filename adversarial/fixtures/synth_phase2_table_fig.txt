@@ -1,0 +1,17 @@
+=== PAGE 1 ===
+Abstract
+SYNTHETIC PAPER containing a structured results table and figure references.
+We evaluate three surrogate models for datacenter cooling prediction across 80 CFD runs.
+
+Table 1. Surrogate accuracy on held-out test split (20 runs)
+Model | Test MAE (C) | Test RMSE (C) | R2
+Linear | 1.42 | 1.95 | 0.81
+ANN | 0.68 | 0.91 | 0.94
+GP | 0.31 | 0.44 | 0.985
+
+Figure 1. Parity plot of predicted vs CFD rack inlet temperature showing max error of 1.2 C.
+
+=== PAGE 2 ===
+2. Discussion
+The GP surrogate outperforms ANN and Linear baselines as summarized in Table 1.
+Wall-clock inference takes 0.002 seconds per query compared to 1800 seconds for full CFD.
