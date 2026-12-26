@@ -1,0 +1,222 @@
+{
+  "name": "biology-gene-expression",
+  "description": "Low-sample scalar gene expression prediction using validated statistical or ML surrogates.",
+  "profile_version": "2.0",
+  "domain": {
+    "description": "Gene expression prediction, transcriptomics, RNA-seq, cellular assays, regulatory genomics",
+    "primary_terms": [
+      "gene expression",
+      "transcriptomics",
+      "rna-seq",
+      "rnaseq",
+      "mrna",
+      "promoter",
+      "enhancer",
+      "transcription factor",
+      "single-cell",
+      "scrna-seq",
+      "differential expression",
+      "regulatory element",
+      "fold change",
+      "qpcr"
+    ],
+    "secondary_terms": [
+      "genomics",
+      "biology",
+      "cell line",
+      "protein",
+      "chromatin",
+      "assay",
+      "biological",
+      "biomarker",
+      "phenotype",
+      "expression level"
+    ],
+    "negative_terms": [
+      "data center",
+      "datacenter",
+      "rack",
+      "crac",
+      "cfd",
+      "navier-stokes",
+      "airflow",
+      "turbulence",
+      "turbine",
+      "heat exchanger",
+      "perforated tile",
+      "cooling"
+    ],
+    "off_domain_threshold": 4.0,
+    "off_domain_penalty_rate": 0.0
+  },
+  "output": {
+    "preferred": "scalar",
+    "preferred_terms": [
+      "scalar",
+      "expression level",
+      "log2 fold change",
+      "fold change",
+      "fpkm",
+      "tpm",
+      "rpkm",
+      "ct value",
+      "activity score",
+      "concentration",
+      "continuous target"
+    ],
+    "penalized_terms": [
+      "3d field",
+      "spatial field",
+      "segmentation map",
+      "pixel",
+      "voxel",
+      "image-to-image",
+      "temperature field",
+      "velocity field",
+      "flow field"
+    ],
+    "mixed_cap": 6.0,
+    "mismatch_cap": 3.5,
+    "unknown_score": 3.0
+  },
+  "methods": {
+    "primary_terms": [
+      "gaussian process",
+      "elastic net",
+      "bayesian regression",
+      "active learning",
+      "bayesian optimization",
+      "ridge regression",
+      "lasso",
+      "surrogate model"
+    ],
+    "secondary_terms": [
+      "random forest",
+      "xgboost",
+      "support vector",
+      "svr",
+      "neural network",
+      "linear regression",
+      "regression",
+      "machine learning",
+      "statistical model"
+    ],
+    "automation_terms": [
+      "automated assay",
+      "pipeline",
+      "workflow",
+      "protocol"
+    ],
+    "in_domain_floor": 5.0,
+    "max_missing_penalty_fraction": 0.5,
+    "floor_domain_min": 6.5,
+    "floor_budget_min": 5.0,
+    "floor_validation_min": 5.0
+  },
+  "budget": {
+    "tiers": [
+      [30, 10.0],
+      [60, 9.0],
+      [100, 7.5],
+      [200, 6.0],
+      [500, 4.0],
+      [1000, 2.5],
+      [5000, 1.0]
+    ],
+    "above_max_score": 0.5,
+    "unknown_score": 2.5,
+    "run_nouns": [
+      "sample",
+      "samples",
+      "assay",
+      "assays",
+      "replicate",
+      "replicates",
+      "experiment",
+      "experiments",
+      "patient",
+      "patients",
+      "cell",
+      "cells",
+      "run",
+      "runs",
+      "simulation",
+      "simulations",
+      "case",
+      "cases",
+      "observation",
+      "observations"
+    ]
+  },
+  "input_dim": {
+    "preferred_max_dim": 6,
+    "moderate_max_dim": 15,
+    "low_dim_terms": [
+      "few features",
+      "low-dimensional",
+      "low dimensional",
+      "three predictors",
+      "four predictors",
+      "five features"
+    ],
+    "high_dim_terms": [
+      "high-dimensional",
+      "genome-wide",
+      "20000 genes",
+      "thousands of features"
+    ],
+    "unknown_score": 3.0
+  },
+  "validation": {
+    "preferred_terms": [
+      "cross-validation",
+      "cross validation",
+      "leave-one-out",
+      "loocv",
+      "hold-out",
+      "holdout",
+      "test set",
+      "independent cohort",
+      "external validation"
+    ],
+    "experimental_terms": [
+      "qpcr validation",
+      "experimental validation",
+      "wet-lab",
+      "western blot",
+      "assay",
+      "measured",
+      "measurement"
+    ],
+    "metric_terms": [
+      "rmse",
+      "mae",
+      "r2",
+      "r^2",
+      "r²",
+      "pearson",
+      "spearman",
+      "correlation",
+      "mse"
+    ],
+    "r2_low_threshold": 0.70,
+    "r2_high_threshold": 0.85,
+    "low_r2_cap": 6.5,
+    "unknown_score": 2.5
+  },
+  "weights": {
+    "domain": 25.0,
+    "output": 20.0,
+    "method": 20.0,
+    "budget": 15.0,
+    "input_dim": 10.0,
+    "validation": 10.0
+  },
+  "access": {
+    "abstract_cap": 70.0,
+    "metadata_cap": 45.0,
+    "metadata_subscore_cap": 4.0,
+    "abstract_unknown_score": 5.0,
+    "abstract_unknown_cap": 5.0
+  }
+}
