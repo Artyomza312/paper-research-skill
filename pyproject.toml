@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paper-research-skill"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local, provenance-tracked academic paper research CLI with fail-closed verification, configurable ranking, and PDF figure extraction."
 readme = "README.md"
 requires-python = ">=3.12"

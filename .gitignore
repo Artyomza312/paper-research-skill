@@ -44,3 +44,7 @@ ranking-out.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# Node / npm packaging
+node_modules/
+*.tgz

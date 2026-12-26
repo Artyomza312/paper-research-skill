@@ -1,5 +1,5 @@
 ---
-name: paper-research-assistant
+name: paper-research-skill
 description: Grounded academic paper ingestion, mandatory agent-performed semantic embedding, chunk-provenance search, structured 16-column English extraction, and mechanical anti-hallucination verification using the local pra.py CLI.
 ---
 

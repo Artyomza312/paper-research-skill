@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-26
+
+### Added
+
+- One-command skill installer: `npx github:Artyomza312/paper-research-skill`
+  copies the skill into `~/.agents/skills/paper-research-skill/` (presets for
+  Claude, Codex, and Gemini skill directories, plus `--dir` for a custom
+  path). Re-running refreshes the installation in place.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

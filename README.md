@@ -25,6 +25,30 @@ No paywall bypass, no credentials, and no external embedding APIs are used. Ever
 
 ## Installation
 
+### As an agent skill (one command)
+
+With Node.js 18 or newer, install the skill straight from GitHub:
+
+```bash
+npx github:Artyomza312/paper-research-skill
+```
+
+This copies `SKILL.md` and the CLI files into `~/.agents/skills/paper-research-skill/`.
+Re-running the command refreshes the installation in place. Other locations:
+
+```bash
+npx github:Artyomza312/paper-research-skill --target claude   # ~/.claude/skills/paper-research-skill
+npx github:Artyomza312/paper-research-skill --target codex    # $CODEX_HOME/skills/paper-research-skill
+npx github:Artyomza312/paper-research-skill --target gemini   # ~/.gemini/skills/paper-research-skill
+npx github:Artyomza312/paper-research-skill --dir ./my-skills/paper-research-skill
+npx github:Artyomza312/paper-research-skill --help
+```
+
+The installer only places the skill files. The skill CLI itself needs
+Python 3.12+ with `pymupdf` and `numpy` (see below).
+
+### From source (development)
+
 Python 3.12 or newer is required. Create a virtual environment and install the package with optional test and benchmark dependencies:
 
 ```bash
