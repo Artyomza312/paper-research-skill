@@ -1,0 +1,98 @@
+{
+  "benchmark": "sqlite-vec vec0 vs brute-force Python cosine",
+  "n_chunks": 50000,
+  "n_queries": 20,
+  "n_bf_queries": 5,
+  "top_k": 10,
+  "python_version": "3.12.3",
+  "scenarios": [
+    {
+      "n_chunks": 50000,
+      "dim": 60,
+      "source_table": "agent_embeddings",
+      "vec_table": "agent_vec_index",
+      "sqlite_vec_version": "v0.1.9",
+      "n_queries": 20,
+      "n_bf_queries": 5,
+      "top_k": 10,
+      "migration_seconds": 2.048,
+      "db_size_before_mb": 25.8,
+      "db_size_after_mb": 54.71,
+      "recall_at_k_mean": 1.0,
+      "brute_force_cosine": {
+        "mean_ms": 1967.59,
+        "median_ms": 1909.39,
+        "p95_ms": 2282.25,
+        "min_ms": 1753.94,
+        "max_ms": 2282.25
+      },
+      "sqlite_vec_knn": {
+        "mean_ms": 20.74,
+        "median_ms": 20.65,
+        "p95_ms": 21.38,
+        "min_ms": 20.21,
+        "max_ms": 21.54
+      },
+      "sqlite_vec_knn_plus_hydrate": {
+        "mean_ms": 22.03,
+        "median_ms": 21.94,
+        "p95_ms": 22.36,
+        "min_ms": 21.5,
+        "max_ms": 23.34
+      },
+      "speedup_knn_vs_brute_force": {
+        "mean": 94.87,
+        "median": 92.46
+      },
+      "speedup_hydrated_vs_brute_force": {
+        "mean": 89.31,
+        "median": 87.03
+      },
+      "migration_status": "ok"
+    },
+    {
+      "n_chunks": 50000,
+      "dim": 384,
+      "source_table": "embeddings",
+      "vec_table": "vec_embeddings_384",
+      "sqlite_vec_version": "v0.1.9",
+      "n_queries": 20,
+      "n_bf_queries": 5,
+      "top_k": 10,
+      "migration_seconds": 3.78,
+      "db_size_before_mb": 104.12,
+      "db_size_after_mb": 256.39,
+      "recall_at_k_mean": 1.0,
+      "brute_force_cosine": {
+        "mean_ms": 3950.47,
+        "median_ms": 3883.77,
+        "p95_ms": 4183.74,
+        "min_ms": 3766.75,
+        "max_ms": 4183.74
+      },
+      "sqlite_vec_knn": {
+        "mean_ms": 61.93,
+        "median_ms": 61.28,
+        "p95_ms": 67.63,
+        "min_ms": 57.81,
+        "max_ms": 68.69
+      },
+      "sqlite_vec_knn_plus_hydrate": {
+        "mean_ms": 61.74,
+        "median_ms": 61.94,
+        "p95_ms": 65.91,
+        "min_ms": 57.14,
+        "max_ms": 67.77
+      },
+      "speedup_knn_vs_brute_force": {
+        "mean": 63.79,
+        "median": 63.38
+      },
+      "speedup_hydrated_vs_brute_force": {
+        "mean": 63.99,
+        "median": 62.7
+      },
+      "migration_status": "ok"
+    }
+  ]
+}
