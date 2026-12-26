@@ -1,28 +1,27 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to `paper-research-skill` are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [0.1.1] - 2026-12-26
+## [0.2.0] - 2026-12-26
 
 ### Added
+- Optional `sqlite-vec` (`vec0` virtual table) vector index support in `pra.py`:
+  - `agent_vec_index` for 60-dim agent concept vectors (`cfd-datacenter-surrogate-v1`).
+  - `vec_embeddings_<dim>` for legacy dense/hashing vectors (created per stored dimension).
+  - `vec_index_meta` metadata table (standard SQLite) for O(1) index-freshness checks.
+  - `paper_id TEXT` stored as a `vec0` metadata column (avoids per-paper `PARTITION KEY` chunk bloat while preserving paper-scoped filtering).
+- Safe automatic fallback to existing brute-force Python cosine search whenever `sqlite-vec` is not installed, cannot load, or an index is stale/unmigrated.
+- Idempotent migration API and CLI command: `pra.py migrate-vectors --db <path> [--rebuild] [--json]`. Keeps original `agent_embeddings` and `embeddings` tables as untouched source of truth and preserves chunk/page provenance and fail-closed verification.
+- Automatic index sync on `embed-import`, `ingest` (for legacy embeddings), and orphan cleanup on re-ingest.
+- `search_db_with_meta()` returning `vector_backend` (`sqlite-vec`, `brute-force-cosine`, or `none`) while preserving existing `retrieval_mode` strings for backward compatibility. `pra.py search --json` now includes `vector_backend`.
+- Tests in `tests/test_vector_index.py` covering `sqlite-vec` loading, pre-vector DB migration, idempotent re-migration, ranking parity with brute-force cosine, missing-extension fallback, stale-index detection, re-ingest cleanup, and CLI JSON output.
+- Synthetic 50,000-chunk benchmark in `benchmarks/vector_bench.py` with measured results in `benchmarks/vector_bench_results.json`:
+  - 60-dim (`agent_vec_index`): brute-force mean 1,967.59 ms / median 1,909.39 ms vs `sqlite-vec` KNN mean 20.74 ms / median 20.65 ms (**94.87× mean / 92.46× median speedup**, `recall@10 = 1.0`, migration 2.05 s, DB 25.80 MB → 54.71 MB).
+  - 384-dim (`vec_embeddings_384`): brute-force mean 3,950.47 ms / median 3,883.77 ms vs `sqlite-vec` KNN mean 61.93 ms / median 61.28 ms (**63.79× mean / 63.38× median speedup**, `recall@10 = 1.0`, migration 3.78 s, DB 104.12 MB → 256.39 MB).
+- Roadmap section (Phases 1–4) and optional `sqlite-vec` install docs in `README.md`; `migrate-vectors` and `vector_backend` documentation in `SKILL.md`.
 
-- One-command skill installer: `npx github:Artyomza312/paper-research-skill`
-  copies the skill into `~/.agents/skills/paper-research-skill/` (presets for
-  Claude, Codex, and Gemini skill directories, plus `--dir` for a custom
-  path). Re-running refreshes the installation in place.
+### Changed
+- Bumped `pra.VERSION`, `pyproject.toml`, and `package.json` to `0.2.0`.
 
-## [0.1.0] - 2026-12-26
-
-### Added
-
-- Local SQLite paper store and provenance-tracked CLI (`pra.py`) supporting `ingest`, `embed-export`, `embed-import`, `list`, `search`, `answer`, `export` (`template`), `verify`, `figures`, and `rank`.
-- Mandatory agent-performed embedding workflow (`agent_embeddings` table) with 60-dimension concept vocabulary (`cfd-datacenter-surrogate-v1`), strict validation, and explicit provenance metadata (`embedder`, `model`, `embedded_at`).
-- Fail-closed Stage 1 mechanical verification (`pra.py verify`) checking citations, chunk ID existence, page bounds, verbatim numeric grounding, intra-chunk split/metric label swaps, unit mismatches (`C`/`K`/`F`/`%`), and prompt-injection spans.
-- Domain-agnostic, JSON-profile-driven paper ranking engine (`ranking.py`) with access-level caps, total run/sample counting, domain-distance scaling, output mismatch caps, missing-method penalty caps, conflict logging, and CLI weight overrides.
-- Example ranking profiles at `examples/profiles/datacenter-cooling.json` and `examples/profiles/biology-gene-expression.json`.
-- PDF figure and table extraction module (`figures.py`) with public-URL SSRF checks, PDF caching, column-aware 300 DPI region rendering, caption trimming, junk filtering, table region detection, and `manifest.json` provenance logging.
-- Agent skill specification (`SKILL.md`).
-- Synthetic unit tests (`tests/`), Phase 1 and Phase 2 adversarial test suites (`adversarial/`), ranking regression tests (`adversarial/test_ranking.py`), and reproducible scale benchmark (`adversarial/scale_bench.py`).
+## [0.1.1] - Prior published version
+- Local SQLite storage with brute-force cosine search, mandatory agent-performed embeddings, 16-column extraction export, fail-closed mechanical verification (`verify`), figure/table extraction (`figures.py`), and profile-driven ranking (`ranking.py`).

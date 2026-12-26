@@ -45,11 +45,20 @@ try:
 except ImportError:  # pragma: no cover - optional fallback
     np = None  # type: ignore
 
+try:
+    import sqlite_vec as _sqlite_vec  # type: ignore[import-not-found]
+except ImportError:  # pragma: no cover - optional fallback
+    _sqlite_vec = None  # type: ignore[assignment]
+
 # ---------------------------------------------------------------------------
 # Constants & regexes
 # ---------------------------------------------------------------------------
 
-VERSION = "1.1.0"
+VERSION = "0.2.0"
+AGENT_VEC_INDEX_TABLE = "agent_vec_index"
+LEGACY_VEC_INDEX_PREFIX = "vec_embeddings_"
+VECTOR_BACKEND_SQLITE_VEC = "sqlite-vec"
+VECTOR_BACKEND_BRUTE_FORCE = "brute-force-cosine"
 USER_AGENT = f"paper-research-assistant/{VERSION} (local research tool; public PDFs only)"
 DEFAULT_TIMEOUT_SECONDS = 30
 DEFAULT_MAX_PDF_BYTES = 50 * 1024 * 1024  # 50 MB
@@ -617,6 +626,423 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     if norm_a == 0.0 or norm_b == 0.0:
         return 0.0
     return dot / (math.sqrt(norm_a) * math.sqrt(norm_b))
+
+
+def is_zero_vector(vec: Sequence[float]) -> bool:
+    """Return True if all vector elements are zero."""
+    return all(float(v) == 0.0 for v in vec)
+
+
+def load_sqlite_vec(conn: sqlite3.Connection) -> bool:
+    """Attempt to load the optional sqlite-vec extension onto ``conn``.
+
+    Returns True when loaded and ready, False when unavailable or load fails.
+    Always re-disables ``enable_load_extension`` after attempting the load.
+    """
+    mod = _sqlite_vec
+    if mod is None:
+        return False
+    enabled = False
+    try:
+        conn.enable_load_extension(True)
+        enabled = True
+        mod.load(conn)
+        return True
+    except (sqlite3.Error, AttributeError, OSError, RuntimeError):
+        return False
+    finally:
+        if enabled:
+            try:
+                conn.enable_load_extension(False)
+            except (sqlite3.Error, AttributeError):
+                pass
+
+
+def sqlite_vec_version(conn: sqlite3.Connection) -> str | None:
+    """Return the loaded sqlite-vec version string, or None if unavailable."""
+    try:
+        row = conn.execute("SELECT vec_version()").fetchone()
+        return str(row[0]) if row and row[0] is not None else None
+    except sqlite3.Error:
+        return None
+
+
+def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?",
+        (table_name,),
+    ).fetchone()
+    return row is not None
+
+
+def _legacy_vec_table_name(dim: int) -> str:
+    return f"{LEGACY_VEC_INDEX_PREFIX}{int(dim)}"
+
+
+def _list_legacy_vec_tables(conn: sqlite3.Connection) -> list[str]:
+    rows = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE ? ORDER BY name",
+        (f"{LEGACY_VEC_INDEX_PREFIX}%",),
+    ).fetchall()
+    pattern = re.compile(rf"^{re.escape(LEGACY_VEC_INDEX_PREFIX)}\d+$")
+    return [str(r[0]) for r in rows if pattern.match(str(r[0]))]
+
+
+def _ensure_vec0_table(conn: sqlite3.Connection, table_name: str, dim: int) -> None:
+    if dim <= 0:
+        raise ValueError(f"Vector dimension must be positive, got {dim}.")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table_name):
+        raise ValueError(f"Invalid virtual table name: {table_name!r}")
+    conn.execute(
+        f"CREATE VIRTUAL TABLE IF NOT EXISTS {table_name} USING vec0("
+        f"chunk_rowid INTEGER PRIMARY KEY, "
+        f"paper_id TEXT, "
+        f"embedding float[{int(dim)}] distance_metric=cosine, "
+        f"chunk_size=64"
+        f")"
+    )
+
+
+def _update_vec_index_meta(
+    conn: sqlite3.Connection,
+    table_name: str,
+    source_table: str,
+    dim: int,
+    source_rows: int,
+    indexed_rows: int,
+    zero_rows: int,
+) -> None:
+    now_ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    conn.execute(
+        """
+        INSERT INTO vec_index_meta (
+            table_name, source_table, dim, source_rows, indexed_rows, zero_rows, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(table_name) DO UPDATE SET
+            source_table = excluded.source_table,
+            dim = excluded.dim,
+            source_rows = excluded.source_rows,
+            indexed_rows = excluded.indexed_rows,
+            zero_rows = excluded.zero_rows,
+            updated_at = excluded.updated_at
+        """,
+        (table_name, source_table, int(dim), int(source_rows), int(indexed_rows), int(zero_rows), now_ts),
+    )
+
+
+def _delete_vec_rows_for_paper(conn: sqlite3.Connection, paper_id: str) -> None:
+    """Remove a paper's entries from any existing vec0 virtual tables and refresh metadata."""
+    if _table_exists(conn, AGENT_VEC_INDEX_TABLE):
+        conn.execute(f"DELETE FROM {AGENT_VEC_INDEX_TABLE} WHERE paper_id = ?", (paper_id,))
+    for tbl in _list_legacy_vec_tables(conn):
+        conn.execute(f"DELETE FROM {tbl} WHERE paper_id = ?", (paper_id,))
+
+
+def _refresh_all_vec_meta(conn: sqlite3.Connection) -> None:
+    if _table_exists(conn, AGENT_VEC_INDEX_TABLE):
+        _refresh_vec_meta_for_table(conn, AGENT_VEC_INDEX_TABLE, "agent_embeddings", len(AGENT_CONCEPT_VOCAB))
+    for tbl in _list_legacy_vec_tables(conn):
+        suffix = tbl[len(LEGACY_VEC_INDEX_PREFIX):]
+        if suffix.isdigit():
+            _refresh_vec_meta_for_table(conn, tbl, "embeddings", int(suffix))
+
+
+def _refresh_vec_meta_for_table(conn: sqlite3.Connection, table_name: str, source_table: str, dim: int) -> None:
+    if not _table_exists(conn, table_name):
+        return
+    if source_table == "agent_embeddings":
+        source_rows = int(conn.execute("SELECT COUNT(*) FROM agent_embeddings").fetchone()[0])
+    else:
+        source_rows = int(
+            conn.execute("SELECT COUNT(*) FROM embeddings WHERE dim = ?", (int(dim),)).fetchone()[0]
+        )
+    indexed_rows = int(conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0])
+    zero_rows = max(0, source_rows - indexed_rows)
+    _update_vec_index_meta(conn, table_name, source_table, dim, source_rows, indexed_rows, zero_rows)
+
+
+def _sync_agent_vec_for_paper(conn: sqlite3.Connection, paper_id: str) -> int:
+    """Sync a single paper's agent_embeddings rows into agent_vec_index."""
+    dim = len(AGENT_CONCEPT_VOCAB)
+    _ensure_vec0_table(conn, AGENT_VEC_INDEX_TABLE, dim)
+    conn.execute(f"DELETE FROM {AGENT_VEC_INDEX_TABLE} WHERE paper_id = ?", (paper_id,))
+    rows = conn.execute(
+        """
+        SELECT c.id AS chunk_rowid, c.paper_id, ae.vector
+        FROM chunks c
+        JOIN agent_embeddings ae ON ae.paper_id = c.paper_id AND ae.chunk_id = c.chunk_id
+        WHERE c.paper_id = ?
+        """,
+        (paper_id,),
+    ).fetchall()
+    to_insert: list[tuple[int, str, bytes]] = []
+    for r in rows:
+        blob = r["vector"]
+        vec = unpack_vector(blob)
+        if len(vec) != dim or is_zero_vector(vec):
+            continue
+        to_insert.append((int(r["chunk_rowid"]), str(r["paper_id"]), blob))
+    if to_insert:
+        conn.executemany(
+            f"INSERT INTO {AGENT_VEC_INDEX_TABLE}(chunk_rowid, paper_id, embedding) VALUES (?, ?, ?)",
+            to_insert,
+        )
+    _refresh_vec_meta_for_table(conn, AGENT_VEC_INDEX_TABLE, "agent_embeddings", dim)
+    return len(to_insert)
+
+
+def _sync_legacy_vec_for_paper(conn: sqlite3.Connection, paper_id: str, dim: int) -> int:
+    """Sync a single paper's legacy embeddings rows (of a given dim) into vec_embeddings_<dim>."""
+    tbl = _legacy_vec_table_name(dim)
+    _ensure_vec0_table(conn, tbl, dim)
+    conn.execute(f"DELETE FROM {tbl} WHERE paper_id = ?", (paper_id,))
+    rows = conn.execute(
+        """
+        SELECT c.id AS chunk_rowid, c.paper_id, e.vector
+        FROM chunks c
+        JOIN embeddings e ON e.paper_id = c.paper_id AND e.chunk_id = c.chunk_id
+        WHERE c.paper_id = ? AND e.dim = ?
+        """,
+        (paper_id, int(dim)),
+    ).fetchall()
+    to_insert: list[tuple[int, str, bytes]] = []
+    for r in rows:
+        blob = r["vector"]
+        vec = unpack_vector(blob)
+        if len(vec) != dim or is_zero_vector(vec):
+            continue
+        to_insert.append((int(r["chunk_rowid"]), str(r["paper_id"]), blob))
+    if to_insert:
+        conn.executemany(
+            f"INSERT INTO {tbl}(chunk_rowid, paper_id, embedding) VALUES (?, ?, ?)",
+            to_insert,
+        )
+    _refresh_vec_meta_for_table(conn, tbl, "embeddings", dim)
+    return len(to_insert)
+
+
+def _sync_source_table_to_vec0(
+    conn: sqlite3.Connection,
+    *,
+    table_name: str,
+    source_table: str,
+    dim: int,
+    rebuild: bool = False,
+) -> dict[str, object]:
+    """Idempotently synchronize a source embedding table into a sqlite-vec vec0 table."""
+    if rebuild and _table_exists(conn, table_name):
+        conn.execute(f"DROP TABLE IF EXISTS {table_name}")
+    _ensure_vec0_table(conn, table_name, dim)
+
+    if source_table == "agent_embeddings":
+        src_rows = conn.execute(
+            """
+            SELECT c.id AS chunk_rowid, c.paper_id, ae.vector
+            FROM chunks c
+            JOIN agent_embeddings ae ON ae.paper_id = c.paper_id AND ae.chunk_id = c.chunk_id
+            ORDER BY c.id ASC
+            """
+        ).fetchall()
+    else:
+        src_rows = conn.execute(
+            """
+            SELECT c.id AS chunk_rowid, c.paper_id, e.vector
+            FROM chunks c
+            JOIN embeddings e ON e.paper_id = c.paper_id AND e.chunk_id = c.chunk_id
+            WHERE e.dim = ?
+            ORDER BY c.id ASC
+            """,
+            (int(dim),),
+        ).fetchall()
+
+    existing_ids = {
+        int(r[0]) for r in conn.execute(f"SELECT chunk_rowid FROM {table_name}").fetchall()
+    }
+    valid_ids: set[int] = set()
+    to_insert: list[tuple[int, str, bytes]] = []
+    zero_rows = 0
+
+    for r in src_rows:
+        rowid = int(r["chunk_rowid"])
+        blob = r["vector"]
+        vec = unpack_vector(blob)
+        if len(vec) != dim or is_zero_vector(vec):
+            zero_rows += 1
+            continue
+        valid_ids.add(rowid)
+        if rowid not in existing_ids:
+            to_insert.append((rowid, str(r["paper_id"]), blob))
+
+    stale_ids = sorted(existing_ids - valid_ids)
+    if stale_ids:
+        conn.executemany(
+            f"DELETE FROM {table_name} WHERE chunk_rowid = ?",
+            [(rid,) for rid in stale_ids],
+        )
+    if to_insert:
+        conn.executemany(
+            f"INSERT INTO {table_name}(chunk_rowid, paper_id, embedding) VALUES (?, ?, ?)",
+            to_insert,
+        )
+
+    source_rows = len(src_rows)
+    indexed_rows = len(valid_ids)
+    _update_vec_index_meta(conn, table_name, source_table, dim, source_rows, indexed_rows, zero_rows)
+
+    return {
+        "table": table_name,
+        "source_table": source_table,
+        "dim": int(dim),
+        "source_rows": source_rows,
+        "indexed_rows": indexed_rows,
+        "zero_rows": zero_rows,
+        "added": len(to_insert),
+        "removed": len(stale_ids),
+    }
+
+
+def _is_vec_index_current(
+    conn: sqlite3.Connection,
+    table_name: str,
+    source_table: str,
+    dim: int,
+) -> bool:
+    """Return True if vec0 index exists and matches source table row count."""
+    if not _table_exists(conn, table_name):
+        return False
+    meta = conn.execute(
+        "SELECT source_rows, indexed_rows, zero_rows, dim FROM vec_index_meta WHERE table_name = ?",
+        (table_name,),
+    ).fetchone()
+    if meta is None or int(meta["dim"]) != int(dim):
+        return False
+    if source_table == "agent_embeddings":
+        cur_src = int(conn.execute("SELECT COUNT(*) FROM agent_embeddings").fetchone()[0])
+    else:
+        cur_src = int(
+            conn.execute("SELECT COUNT(*) FROM embeddings WHERE dim = ?", (int(dim),)).fetchone()[0]
+        )
+    if cur_src == 0:
+        return False
+    return int(meta["source_rows"]) == cur_src and (
+        int(meta["indexed_rows"]) + int(meta["zero_rows"]) == cur_src
+    )
+
+
+def query_vec_index(
+    conn: sqlite3.Connection,
+    table_name: str,
+    query_vec: Sequence[float],
+    top_k: int,
+    paper_id: str | None = None,
+) -> list[tuple[int, float]]:
+    """Run cosine KNN search against a sqlite-vec vec0 virtual table.
+
+    Returns list of ``(chunk_rowid, cosine_similarity)`` sorted descending.
+    Zero vectors are excluded from the index; NULL distances are handled safely.
+    """
+    if top_k <= 0 or is_zero_vector(query_vec):
+        return []
+    blob = pack_vector(query_vec)
+    if paper_id is not None:
+        rows = conn.execute(
+            f"""
+            SELECT chunk_rowid, distance
+            FROM {table_name}
+            WHERE embedding MATCH ?
+              AND k = ?
+              AND paper_id = ?
+            ORDER BY distance IS NULL, distance ASC
+            """,
+            (blob, int(top_k), paper_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            f"""
+            SELECT chunk_rowid, distance
+            FROM {table_name}
+            WHERE embedding MATCH ?
+              AND k = ?
+            ORDER BY distance IS NULL, distance ASC
+            """,
+            (blob, int(top_k)),
+        ).fetchall()
+    out: list[tuple[int, float]] = []
+    for r in rows:
+        dist = r["distance"]
+        if dist is None:
+            sim = 0.0
+        else:
+            sim = max(0.0, 1.0 - float(dist))
+        out.append((int(r["chunk_rowid"]), sim))
+    return out
+
+
+def migrate_vector_index(
+    db_path: str | Path,
+    rebuild: bool = False,
+) -> dict[str, object]:
+    """Idempotently migrate stored embeddings into sqlite-vec vec0 indexes.
+
+    Original ``agent_embeddings`` and ``embeddings`` tables remain the untouched
+    source of truth. When sqlite-vec is unavailable, returns a clear skipped
+    status without modifying data.
+    """
+    with connect_db(db_path) as conn:
+        available = load_sqlite_vec(conn)
+        if not available:
+            return {
+                "status": "skipped",
+                "sqlite_vec_available": False,
+                "vec_version": None,
+                "reason": (
+                    "sqlite-vec extension is unavailable; existing tables are untouched "
+                    "and search will automatically fall back to brute-force cosine."
+                ),
+                "agent_index": None,
+                "embedding_indexes": [],
+            }
+
+        vec_ver = sqlite_vec_version(conn)
+        agent_stats = _sync_source_table_to_vec0(
+            conn,
+            table_name=AGENT_VEC_INDEX_TABLE,
+            source_table="agent_embeddings",
+            dim=len(AGENT_CONCEPT_VOCAB),
+            rebuild=rebuild,
+        )
+
+        dim_rows = conn.execute("SELECT DISTINCT dim FROM embeddings WHERE dim > 0 ORDER BY dim").fetchall()
+        dims = [int(r[0]) for r in dim_rows]
+        if rebuild:
+            for existing_tbl in _list_legacy_vec_tables(conn):
+                suffix = existing_tbl[len(LEGACY_VEC_INDEX_PREFIX):]
+                if suffix.isdigit() and int(suffix) not in dims:
+                    conn.execute(f"DROP TABLE IF EXISTS {existing_tbl}")
+                    conn.execute("DELETE FROM vec_index_meta WHERE table_name = ?", (existing_tbl,))
+
+        emb_stats: list[dict[str, object]] = []
+        for dim in dims:
+            tbl = _legacy_vec_table_name(dim)
+            emb_stats.append(
+                _sync_source_table_to_vec0(
+                    conn,
+                    table_name=tbl,
+                    source_table="embeddings",
+                    dim=dim,
+                    rebuild=rebuild,
+                )
+            )
+        conn.commit()
+
+    return {
+        "status": "ok",
+        "sqlite_vec_available": True,
+        "vec_version": vec_ver,
+        "rebuild": rebuild,
+        "agent_index": agent_stats,
+        "embedding_indexes": emb_stats,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1265,6 +1691,16 @@ CREATE TABLE IF NOT EXISTS agent_embeddings (
     UNIQUE(paper_id, chunk_id),
     FOREIGN KEY(paper_id, chunk_id) REFERENCES chunks(paper_id, chunk_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS vec_index_meta (
+    table_name TEXT PRIMARY KEY,
+    source_table TEXT NOT NULL,
+    dim INTEGER NOT NULL,
+    source_rows INTEGER NOT NULL,
+    indexed_rows INTEGER NOT NULL,
+    zero_rows INTEGER NOT NULL,
+    updated_at TEXT NOT NULL
+);
 """
 
 
@@ -1281,6 +1717,7 @@ def connect_db(db_path: str | Path) -> sqlite3.Connection:
         pass
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.executescript(SCHEMA_SQL)
+    load_sqlite_vec(conn)
     return conn
 
 
@@ -1609,6 +2046,8 @@ def embed_import(
             """,
             parsed_rows,
         )
+        if load_sqlite_vec(conn):
+            _sync_agent_vec_for_paper(conn, pid)
         conn.commit()
 
     return {
@@ -1712,6 +2151,24 @@ def ingest_source(
     ingested_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     with connect_db(db_path) as conn:
+        # Clean up virtual table entries before cascading deletes on papers.
+        vec_loaded = load_sqlite_vec(conn)
+        if vec_loaded:
+            existing_pids = {
+                str(r[0])
+                for r in conn.execute("SELECT paper_id FROM papers WHERE LOWER(paper_id) = LOWER(?)", (pid,)).fetchall()
+            }
+            if clean_doi:
+                existing_pids.update(
+                    str(r[0])
+                    for r in conn.execute(
+                        "SELECT paper_id FROM papers WHERE doi IS NOT NULL AND LOWER(doi) = LOWER(?)",
+                        (clean_doi,),
+                    ).fetchall()
+                )
+            for old_pid in existing_pids:
+                _delete_vec_rows_for_paper(conn, old_pid)
+
         # Replace any existing record with the same paper_id or DOI.
         conn.execute("DELETE FROM papers WHERE LOWER(paper_id) = LOWER(?)", (pid,))
         if clean_doi:
@@ -1770,6 +2227,10 @@ def ingest_source(
                     for c, vec in zip(chunks, vectors)
                 ],
             )
+            if vec_loaded:
+                _sync_legacy_vec_for_paper(conn, pid, emb_dim)
+        if vec_loaded:
+            _refresh_all_vec_meta(conn)
         conn.commit()
 
     return pid, chunks, extractor, emb_model, emb_kind, embed_note
@@ -1822,6 +2283,7 @@ def search_chunks(
     embedder: Embedder | None = None,
     keyword_weight: float = 0.5,
     vector_weight: float = 0.5,
+    precomputed_vec_scores: dict[tuple[str, str], float] | None = None,
 ) -> tuple[list[SearchResult], str]:
     """Rank chunks using BM25 + agent concept vectors (preferred) or optional fallback vectors.
 
@@ -1905,7 +2367,12 @@ def search_chunks(
 
     vec_scores: list[float | None] = []
     for c in chunks:
-        if use_agent and query_vec is not None and c.agent_embedding is not None:
+        if (use_agent or use_vector) and precomputed_vec_scores is not None:
+            if use_agent and query_vec is not None and not any(v > 0.0 for v in query_vec):
+                vec_scores.append(0.0)
+            else:
+                vec_scores.append(precomputed_vec_scores.get((c.paper_id, c.chunk_id), 0.0))
+        elif use_agent and query_vec is not None and c.agent_embedding is not None:
             if any(v > 0.0 for v in query_vec):
                 vec_scores.append(max(0.0, cosine_similarity(query_vec, c.agent_embedding)))
             else:
@@ -1976,13 +2443,138 @@ def _resolve_query_embedder(
     return None, None
 
 
-def search_db(
+def _load_chunks_by_rowids(
+    conn: sqlite3.Connection,
+    rowids: Sequence[int],
+) -> dict[int, StoredChunk]:
+    """Load StoredChunk objects strictly for the given ``chunks.id`` rowids."""
+    if not rowids:
+        return {}
+    placeholders = ",".join("?" for _ in rowids)
+    rows = conn.execute(
+        f"""
+        SELECT c.id AS chunk_rowid, c.paper_id, p.doi, c.chunk_id, c.chunk_index,
+               c.page_start, c.page_end, c.section, c.text,
+               e.vector, e.model_name, e.kind,
+               ae.vector AS ae_vector, ae.summary AS ae_summary,
+               ae.tags_json AS ae_tags_json, ae.entities_json AS ae_entities_json,
+               ae.embedder AS ae_embedder, ae.model AS ae_model,
+               ae.embedded_at AS ae_embedded_at, ae.vocab_name AS ae_vocab_name
+        FROM chunks c
+        JOIN papers p ON p.paper_id = c.paper_id
+        LEFT JOIN embeddings e ON e.paper_id = c.paper_id AND e.chunk_id = c.chunk_id
+        LEFT JOIN agent_embeddings ae ON ae.paper_id = c.paper_id AND ae.chunk_id = c.chunk_id
+        WHERE c.id IN ({placeholders})
+        """,
+        [int(r) for r in rowids],
+    ).fetchall()
+    out: dict[int, StoredChunk] = {}
+    for r in rows:
+        vec = unpack_vector(r["vector"]) if r["vector"] is not None else None
+        ae_vec = unpack_vector(r["ae_vector"]) if r["ae_vector"] is not None else None
+        ae_tags = json.loads(r["ae_tags_json"]) if r["ae_tags_json"] is not None else None
+        ae_entities = json.loads(r["ae_entities_json"]) if r["ae_entities_json"] is not None else None
+        out[int(r["chunk_rowid"])] = StoredChunk(
+            paper_id=r["paper_id"],
+            doi=r["doi"],
+            chunk_id=r["chunk_id"],
+            chunk_index=r["chunk_index"],
+            page_start=r["page_start"],
+            page_end=r["page_end"],
+            section=r["section"],
+            text=r["text"],
+            embedding=vec,
+            embedding_model=r["model_name"],
+            embedding_kind=r["kind"],
+            agent_embedding=ae_vec,
+            agent_summary=r["ae_summary"],
+            agent_tags=ae_tags,
+            agent_entities=ae_entities,
+            agent_embedder=r["ae_embedder"],
+            agent_model=r["ae_model"],
+            agent_embedded_at=r["ae_embedded_at"],
+            agent_vocab_name=r["ae_vocab_name"],
+        )
+    return out
+
+
+def _try_vec0_vector_search(
+    conn: sqlite3.Connection,
+    query: str,
+    top_k: int,
+    paper_id: str | None,
+) -> tuple[list[SearchResult], str, str | None] | None:
+    """Fast DB-side sqlite-vec KNN search for ``mode='vector'`` when index is current.
+
+    Returns ``(results, eff_mode, note)`` or ``None`` to fall back safely to brute-force.
+    """
+    if top_k <= 0 or not query.strip():
+        return [], "none", None
+    if not load_sqlite_vec(conn):
+        return None
+    if paper_id is not None:
+        meta_rows = conn.execute(
+            "SELECT DISTINCT kind, model_name, dim FROM embeddings WHERE paper_id = ?",
+            (paper_id,),
+        ).fetchall()
+    else:
+        meta_rows = conn.execute("SELECT DISTINCT kind, model_name, dim FROM embeddings").fetchall()
+    if len(meta_rows) != 1:
+        return None
+    kind = str(meta_rows[0]["kind"])
+    model = str(meta_rows[0]["model_name"])
+    dim = int(meta_rows[0]["dim"])
+    vec_table = _legacy_vec_table_name(dim)
+    if not _is_vec_index_current(conn, vec_table, "embeddings", dim):
+        return None
+    if kind == "hashing-baseline":
+        emb: Embedder | None = HashingEmbedder(dim=dim)
+        note: str | None = None
+    elif kind == "semantic":
+        emb, note = resolve_embedder("auto", model_name=model)
+    else:
+        return None
+    if emb is None or emb.dim != dim:
+        return None
+    query_vec = emb.embed(query)
+    try:
+        hits = query_vec_index(conn, vec_table, query_vec, top_k=top_k, paper_id=paper_id)
+    except sqlite3.Error:
+        return None
+    chunk_map = _load_chunks_by_rowids(conn, [rowid for rowid, _ in hits])
+    eff_mode = f"vector({kind})"
+    results: list[SearchResult] = []
+    for rowid, sim in hits:
+        chunk = chunk_map.get(rowid)
+        if chunk is None:
+            continue
+        results.append(
+            SearchResult(
+                chunk=chunk,
+                score=sim,
+                bm25_raw=0.0,
+                keyword_score=0.0,
+                vector_score=sim,
+                retrieval_mode=eff_mode,
+            )
+        )
+    results.sort(key=lambda r: (-r.score, -r.bm25_raw, r.chunk.paper_id, r.chunk.chunk_index))
+    return results[:top_k], eff_mode, note
+
+
+def search_db_with_meta(
     db_path: str | Path,
     query: str,
     top_k: int = 5,
     paper_ref: str | None = None,
     mode: str = "hybrid",
-) -> tuple[list[SearchResult], str, str | None]:
+) -> tuple[list[SearchResult], str, str | None, str]:
+    """Search stored chunks and also return the vector backend used.
+
+    Returns ``(results, effective_mode, note, vector_backend)`` where
+    ``vector_backend`` is ``"sqlite-vec"``, ``"brute-force-cosine"``, or ``"none"``.
+    """
+    vector_backend = "none"
     with connect_db(db_path) as conn:
         pid: str | None = None
         if paper_ref:
@@ -1990,10 +2582,83 @@ def search_db(
             if row is None:
                 raise LookupError(f"Paper not found for id/DOI: {paper_ref}")
             pid = row["paper_id"]
+
+        if mode == "vector":
+            vec_res = _try_vec0_vector_search(conn, query=query, top_k=top_k, paper_id=pid)
+            if vec_res is not None:
+                results, eff_mode, note = vec_res
+                return results, eff_mode, note, VECTOR_BACKEND_SQLITE_VEC
+
         chunks = load_chunks(conn, paper_id=pid)
+        precomputed: dict[tuple[str, str], float] | None = None
+        if mode in ("agent", "hybrid") and chunks and query.strip() and top_k > 0:
+            all_have_agent = all(
+                c.agent_embedding is not None and len(c.agent_embedding) == len(AGENT_CONCEPT_VOCAB)
+                for c in chunks
+            )
+            if all_have_agent:
+                q_vec = query_to_concept_vector(query)
+                if not is_zero_vector(q_vec) and load_sqlite_vec(conn):
+                    if _is_vec_index_current(
+                        conn, AGENT_VEC_INDEX_TABLE, "agent_embeddings", len(AGENT_CONCEPT_VOCAB)
+                    ):
+                        try:
+                            hits = query_vec_index(
+                                conn,
+                                AGENT_VEC_INDEX_TABLE,
+                                q_vec,
+                                top_k=len(chunks),
+                                paper_id=pid,
+                            )
+                            if hits:
+                                rowid_rows = conn.execute(
+                                    f"SELECT id, paper_id, chunk_id FROM chunks"
+                                    + (" WHERE paper_id = ?" if pid is not None else ""),
+                                    (pid,) if pid is not None else (),
+                                ).fetchall()
+                                rid_to_key = {
+                                    int(r["id"]): (str(r["paper_id"]), str(r["chunk_id"]))
+                                    for r in rowid_rows
+                                }
+                                precomputed = {}
+                                for rid, sim in hits:
+                                    key = rid_to_key.get(rid)
+                                    if key is not None:
+                                        precomputed[key] = sim
+                                vector_backend = VECTOR_BACKEND_SQLITE_VEC
+                        except sqlite3.Error:
+                            precomputed = None
+                if vector_backend == "none":
+                    vector_backend = VECTOR_BACKEND_BRUTE_FORCE
 
     emb, note = _resolve_query_embedder(chunks, mode=mode)
-    results, eff_mode = search_chunks(chunks, query=query, top_k=top_k, mode=mode, embedder=emb)
+    if mode == "vector":
+        vector_backend = VECTOR_BACKEND_BRUTE_FORCE
+    results, eff_mode = search_chunks(
+        chunks,
+        query=query,
+        top_k=top_k,
+        mode=mode,
+        embedder=emb,
+        precomputed_vec_scores=precomputed,
+    )
+    return results, eff_mode, note, vector_backend
+
+
+def search_db(
+    db_path: str | Path,
+    query: str,
+    top_k: int = 5,
+    paper_ref: str | None = None,
+    mode: str = "hybrid",
+) -> tuple[list[SearchResult], str, str | None]:
+    results, eff_mode, note, _backend = search_db_with_meta(
+        db_path=db_path,
+        query=query,
+        top_k=top_k,
+        paper_ref=paper_ref,
+        mode=mode,
+    )
     return results, eff_mode, note
 
 
@@ -2413,7 +3078,7 @@ def verify_draft(
 
     chunk_map: dict[str, StoredChunk] = {c.chunk_id.upper(): c for c in chunks}
     # Include c.section alongside c.text so numbers stored in section headers
-    # (including legacy misclassified lines) remain verifiable
+    # (including legacy misclassified lines such as guo2025 C0047 p.8) remain verifiable
     # while still passing through prompt-injection span filtering.
     def _chunk_verifiable_text(c: StoredChunk) -> str:
         if c.section and c.section != "Unspecified":
@@ -2816,7 +3481,7 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 
 def cmd_search(args: argparse.Namespace) -> int:
-    results, eff_mode, note = search_db(
+    results, eff_mode, note, vector_backend = search_db_with_meta(
         db_path=args.db,
         query=args.query,
         top_k=args.top_k,
@@ -2829,6 +3494,7 @@ def cmd_search(args: argparse.Namespace) -> int:
         payload = {
             "query": args.query,
             "retrieval_mode": eff_mode,
+            "vector_backend": vector_backend,
             "results": [
                 {
                     "rank": i,
@@ -2851,7 +3517,7 @@ def cmd_search(args: argparse.Namespace) -> int:
     if not results:
         print("No matching chunks found.")
         return 0
-    print(f"Retrieval mode: {eff_mode}")
+    print(f"Retrieval mode: {eff_mode} (vector_backend={vector_backend})")
     for rank, res in enumerate(results, start=1):
         c = res.chunk
         vec_str = f"{res.vector_score:.4f}" if res.vector_score is not None else "n/a"
@@ -2964,6 +3630,30 @@ def cmd_figures(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_migrate_vectors(args: argparse.Namespace) -> int:
+    summary = migrate_vector_index(db_path=args.db, rebuild=args.rebuild)
+    if args.json:
+        print(json.dumps(summary, indent=2))
+        return 0
+    if not summary["sqlite_vec_available"]:
+        print(f"Vector index migration skipped: {summary['reason']}")
+        return 0
+    print(f"Vector index migration complete (sqlite-vec {summary['vec_version']})")
+    ai = summary["agent_index"]
+    if isinstance(ai, dict):
+        print(
+            f"  {ai['table']} (dim={ai['dim']}): indexed={ai['indexed_rows']}/{ai['source_rows']} "
+            f"(zero={ai['zero_rows']}, added={ai['added']}, removed={ai['removed']})"
+        )
+    for ei in summary["embedding_indexes"]:
+        if isinstance(ei, dict):
+            print(
+                f"  {ei['table']} (dim={ei['dim']}): indexed={ei['indexed_rows']}/{ei['source_rows']} "
+                f"(zero={ei['zero_rows']}, added={ei['added']}, removed={ei['removed']})"
+            )
+    return 0
+
+
 def cmd_rank(args: argparse.Namespace) -> int:
     import ranking as rank_mod
 
@@ -3026,6 +3716,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_ei.add_argument("--paper", "--doi", dest="paper", required=True)
     p_ei.add_argument("--file", required=True, help="Input JSONL file path with agent embeddings.")
     p_ei.set_defaults(func=cmd_embed_import)
+
+    p_mv = sub.add_parser(
+        "migrate-vectors",
+        help="Idempotently build or sync sqlite-vec vec0 vector indexes from stored embeddings.",
+    )
+    p_mv.add_argument("--db", required=True, help="Path to SQLite database.")
+    p_mv.add_argument("--rebuild", action="store_true", help="Drop and rebuild vec0 tables from source-of-truth tables.")
+    p_mv.add_argument("--json", action="store_true", help="Output migration summary as JSON.")
+    p_mv.set_defaults(func=cmd_migrate_vectors)
 
     p_list = sub.add_parser("list", help="List papers stored in SQLite.")
     p_list.add_argument("--db", required=True)

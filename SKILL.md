@@ -1,15 +1,15 @@
 ---
-name: paper-research-skill
+name: paper-research-assistant
 description: Grounded academic paper ingestion, mandatory agent-performed semantic embedding, chunk-provenance search, structured 16-column English extraction, and mechanical anti-hallucination verification using the local pra.py CLI.
 ---
 
 # Paper Research Assistant Skill
 
-> **MANDATORY EMBEDDING RULE — Agent-Performed Embedding First**
+> **MANDATORY OWNER RULE — Agent-Performed Embedding First**
 >
-> When a paper PDF arrives for an agent, **the agent itself must first embed it, then store the embeddings with provenance in SQLite, and only after that serve search or extraction requests from that store.**
+> When a paper PDF arrives for Antigravity, **Antigravity itself must first embed it, then store the embeddings with provenance in SQLite, and only after that serve search or extraction requests from that store.**
 > - The agent reads every chunk and produces its semantic representation itself (summary, tags, entities, and concept scores aligned to `cfd-datacenter-surrogate-v1`).
-> - Lightweight local embedding models (such as `fastembed` `BAAI/bge-small-en-v1.5`) as the embedder **VIOLATE this rule**. They are **deprecated optional fallbacks** not approved as final, must **never** be the default, and must **never** be used silently during search.
+> - Lightweight local embedding models (such as `fastembed` `BAAI/bge-small-en-v1.5`) as the embedder **VIOLATE this rule**. They are **deprecated optional fallbacks** the owner has not approved as final, must **never** be the default, and must **never** be used silently during search.
 
 Use `pra.py` (Python 3.12 CLI, local SQLite store) to ingest public/legal PDFs or local paper files, export chunks for agent-performed embedding, import validated agent embeddings with provenance, retrieve exact provenance-tracked chunks, draft structured English extractions grounded strictly in the paper, and run mechanical anti-hallucination verification before reporting anything to the user.
 
@@ -93,7 +93,16 @@ Prefer `.venv/bin/python pra.py` (or `python3 pra.py` if the venv is activated).
 ```
 - Imports one JSON object per chunk: `{chunk_id, summary, tags[], entities[], concept_scores{concept:0..1} | vector[], embedder:"antigravity-agent", model:"gemini-helium-medium"}`.
 - Validates that every chunk is covered **exact once** (no missing, duplicate, or unknown IDs), all scores are in `[0, 1]`, and vector length equals 60 (or all concept names belong to `cfd-datacenter-surrogate-v1`). Rejects invalid/incomplete imports atomically with clear error messages.
-- Stores `summary`, `tags`, `entities`, concept scores, packed float32 vector BLOB, and provenance (`embedder`, `model`, `embedded_at`) in SQLite table `agent_embeddings`.
+- Stores `summary`, `tags`, `entities`, concept scores, packed float32 vector BLOB, and provenance (`embedder`, `model`, `embedded_at`) in SQLite table `agent_embeddings` (source of truth), and syncs `agent_vec_index` automatically when the optional `sqlite-vec` extension is available.
+
+### `migrate-vectors`
+```bash
+.venv/bin/python pra.py migrate-vectors --db papers.db
+.venv/bin/python pra.py migrate-vectors --db papers.db --rebuild --json
+```
+- Idempotently builds or synchronizes `sqlite-vec` (`vec0`) virtual-table indexes (`agent_vec_index` for 60-dim agent concept vectors and `vec_embeddings_<dim>` for any legacy dense/hashing vectors) from the untouched source-of-truth tables (`agent_embeddings` and `embeddings`).
+- Preserves all original embeddings, chunk/page provenance, and fail-closed verification behavior.
+- Safe to re-run repeatedly (`added=0, removed=0` when already in sync). If `sqlite-vec` is not installed or cannot load, exits cleanly with `status: "skipped"` and leaves data untouched.
 
 ### `search`
 ```bash
@@ -108,7 +117,8 @@ Prefer `.venv/bin/python pra.py` (or `python3 pra.py` if the venv is activated).
 - `--mode hybrid` (default): uses agent concept vectors + BM25 when agent embeddings are complete; otherwise reports absence clearly and runs BM25-only (never silently uses `bge-small`).
 - `--mode bm25`: pure BM25 lexical search.
 - `--mode vector`: legacy deprecated vector-only search for explicitly stored fallback embeddings.
-- Returns ranked chunks with `[C0003 p.4 §Section]`, score breakdown, retrieval mode, and excerpt. Use `--json` for structured output.
+- Returns ranked chunks with `[C0003 p.4 §Section]`, score breakdown, retrieval mode, `vector_backend` (`sqlite-vec`, `brute-force-cosine`, or `none`), and excerpt. Use `--json` for structured output (includes `vector_backend`).
+- When the optional `sqlite-vec` extension is installed and the `vec0` index is up to date, vector similarity uses `vec0` KNN search directly. When `sqlite-vec` is unavailable or an index is stale/unmigrated, `search` automatically and safely falls back to brute-force cosine search without failing.
 
 ### `answer`
 ```bash
@@ -162,12 +172,12 @@ Prefer `.venv/bin/python pra.py` (or `python3 pra.py` if the venv is activated).
 ```bash
 .venv/bin/python pra.py rank \
   --db papers.db \
-  --profile examples/profiles/datacenter-cooling.json \
-  --out-csv ranking-out.csv \
-  --out-json ranking-out.json
+  --profile ranking/profiles/abby-datacenter.json \
+  --out-csv ranking/out.csv \
+  --out-json ranking/out.json
 ```
 - Domain-agnostic, profile-configurable ranking over **all stored chunks** of each paper (excludes `References`/`Acknowledgments`/`Funding` boilerplate; strips `INJECTION_LINE_RE` lines; never calls external APIs or local ML fallback models).
-- Profile JSON defines `domain`, `output`, `methods`, `budget`, `input_dim`, `validation`, `weights`, and `access` policies (see `examples/profiles/datacenter-cooling.json` and `examples/profiles/biology-gene-expression.json`).
+- Profile JSON defines `domain`, `output`, `methods`, `budget`, `input_dim`, `validation`, `weights`, and `access` policies (see `ranking/profiles/abby-datacenter.json` and `ranking/profiles/biology-gene-expression.json`).
 - Enforces `abstract_cap` (`70.0`, `uncertainty="medium"`), `metadata_cap` (`45.0`, `uncertainty="high"`), conservative unknown scores (`Not stated in the paper`), full-text precedence over contradictory abstracts, total run/sample counting (ignoring `% reduction` savings), off-domain scaling proportional to `weights.domain`, and a missing-method penalty cap for strong in-domain, low-budget, validated papers.
 - Reports `[Cxxxx p.N]` citations per subscore, detected conflicts, caps applied, and SQLite `agent_embeddings` provenance. Supports repeatable `--weight key=value` overrides.
 

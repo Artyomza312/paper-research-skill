@@ -9,6 +9,7 @@ A local, provenance-tracked academic paper research CLI (`pra.py`) and agent ski
 - **Ingestion (`pra.py ingest`):** Extracts text from local PDF/text/Markdown files or public `http(s)` PDF URLs (with SSRF protection, 50 MB cap, 30 s timeout, and no paywall bypass), detects section headings heuristically, and splits content into provenance-tracked chunks (`page_start`, `page_end`, `section`).
 - **Agent-performed semantic indexing (`embed-export` / `embed-import`):** Exports chunks as JSONL for the reading agent to analyze and re-imports validated summaries, tags, entities, and 60-dimension concept scores with full provenance in SQLite table `agent_embeddings`.
 - **Grounded search & answers (`search`, `answer`):** Serves BM25 and agent concept-vector hybrid search alongside verbatim-cited answers that return `Not stated in the paper` when no sufficiently supported span exists.
+- **Real vector index (`sqlite-vec`, optional):** When the optional `sqlite-vec` extension is installed, vector search uses `vec0` virtual tables with cosine distance; otherwise it falls back automatically and safely to brute-force cosine. Existing databases migrate idempotently with `pra.py migrate-vectors`, and the original embedding tables remain the untouched source of truth.
 - **Structured extraction (`export` / `template`):** Generates a 16-column English Markdown skeleton with candidate citations and `Not stated in the paper` defaults.
 - **Mechanical verification (`verify`):** Deterministically audits draft Markdown files before delivery and exits non-zero on violations.
 - **Configurable ranking (`ranking.py` / `pra.py rank`):** Scores all papers in a database against any user-defined JSON profile with evidence citations, access-level caps, and conflict tracking.
@@ -45,7 +46,8 @@ npx github:Artyomza312/paper-research-skill --help
 ```
 
 The installer only places the skill files. The skill CLI itself needs
-Python 3.12+ with `pymupdf` and `numpy` (see below).
+Python 3.12+ with `pymupdf` and `numpy`; installing the optional `sqlite-vec`
+package enables the real vector index (see below).
 
 ### From source (development)
 
@@ -55,11 +57,11 @@ Python 3.12 or newer is required. Create a virtual environment and install the p
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-pip install -e ".[test]"
+pip install -e ".[test,vector]"
 ```
 
 Required runtime dependencies: `pymupdf`, `numpy`.  
-Optional `test` extra: `pytest`, `psutil` (for running the test suite and `adversarial/scale_bench.py`).
+Optional `vector` extra: `sqlite-vec` (recommended real vector index; without it, search falls back automatically to brute-force cosine). Optional `test` extra: `pytest`, `psutil` (for running the test suite and `adversarial/scale_bench.py`).
 
 ## Quick Start
 
@@ -203,7 +205,7 @@ python pra.py rank \
 - **Label-swap and unit heuristics:** `verify` detects clear intra-chunk split swaps (`train` vs `test`/`validation`), metric label swaps, and explicit unit mismatches (`C`/`K`/`F`/`%`), but cannot parse arbitrary multi-sentence tables or implicit unit conversions.
 - **Prompt-injection guard:** Recognizable injection lines matching `INJECTION_LINE_RE` are filtered and flagged, but novel or paraphrased adversarial instructions still require treating all paper text strictly as untrusted data.
 - **Lexical retrieval overlap threshold:** `answer_question()` requires `overlap >= 0.6` on content tokens to suppress disclaimer false positives; synonym-heavy queries without agent embeddings may conservatively return `Not stated in the paper`.
-- **Linear BM25 scan:** Global search currently scans chunks in memory rather than using an SQLite FTS5 inverted index.
+- **Vector index is optional:** With `sqlite-vec` installed and indexes migrated (`pra.py migrate-vectors`), vector search uses `vec0` KNN; without it, search falls back to brute-force cosine, which is slower at large scale. BM25 lexical fusion still scans chunks in memory rather than using an SQLite FTS5 inverted index, and the vector index increases database size.
 - **Fixed concept vocabulary:** The 60-dimension concept taxonomy captures broad domain topics transparently but cannot distinguish rare proper nouns or narrow sub-topics outside the vocabulary; BM25 fusion compensates for exact terms and numbers.
 - **No OCR & encrypted PDFs:** Scanned/image-only PDFs are not OCR-processed, and encrypted PDFs are refused cleanly.
 - **Attestation boundaries:** `access_level="abstract"` relies on ingest hygiene (ingesting only the abstract), and `--doi-verified` is an explicit attestation flag that should only be set after independent verification against Crossref, OpenAlex, or the publisher.
@@ -224,7 +226,19 @@ pytest adversarial/test_ranking.py -v
 
 # Reproducible synthetic scale benchmark (bm25-only, no local ML model)
 python adversarial/scale_bench.py --papers 1000 --queries 25
+
+# Vector index benchmark (50,000 synthetic chunks: sqlite-vec vec0 vs brute-force cosine)
+python benchmarks/vector_bench.py --chunks 50000 --queries 20 --bf-queries 5 --top-k 10 --out benchmarks/vector_bench_results.json
 ```
+
+Measured on 50,000 synthetic chunks (`benchmarks/vector_bench_results.json`, `recall@10 = 1.0`): 60-dim `sqlite-vec` KNN averaged 20.74 ms vs 1,967.59 ms brute-force cosine (94.87x mean speedup); 384-dim averaged 61.93 ms vs 3,950.47 ms (63.79x).
+
+## Roadmap
+
+- **Phase 1 — Storage & Easy Access (completing now, v0.2.0):** Store papers locally in SQLite with chunk/page provenance, agent-performed concept embeddings, figure extraction, generic ranking, and an optional real `sqlite-vec` (`vec0`) vector database index with automatic brute-force cosine fallback and idempotent migration.
+- **Phase 2 — Validation Using Stored Papers:** Cross-paper and claim-level validation grounded in the stored corpus and provenance.
+- **Phase 3 — Memory:** Learn from researcher habits and preferences, building persistent memory and reusable skills over time.
+- **Phase 4 — Writing Assistance:** Evolve into an all-in-one local research and paper-writing tool grounded in verified citations.
 
 ## License
 
