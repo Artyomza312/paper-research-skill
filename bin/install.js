@@ -10,14 +10,18 @@ const MARKER = ".paper-research-skill.json";
 const PACKAGE_ROOT = path.resolve(__dirname, "..");
 const PAYLOAD = [
   "SKILL.md",
+  "skills",
   "pra.py",
   "ranking.py",
   "figures.py",
+  "visuals.py",
+  "slides.py",
   "examples",
   "LICENSE",
   "NOTICE",
   "README.md",
 ];
+const SUB_SKILLS = ["paper-research", "paper-visuals", "paper-slides"];
 
 const TARGETS = {
   agents: () => path.join(os.homedir(), ".agents", "skills", SKILL_NAME),
@@ -132,8 +136,23 @@ function main() {
     JSON.stringify({ name: SKILL_NAME, version, installedAt: new Date().toISOString() }, null, 2) + "\n"
   );
 
-  console.log(`Installed ${SKILL_NAME} v${version} to:\n  ${dest}`);
-  console.log(`Skill file: ${path.join(dest, "SKILL.md")}`);
+  // Install each sub-skill as a sibling folder so agents discover all three.
+  const parent = path.dirname(dest);
+  for (const sub of SUB_SKILLS) {
+    const subDest = path.join(parent, sub);
+    if (subDest === dest) continue;
+    fs.mkdirSync(subDest, { recursive: true });
+    fs.cpSync(path.join(PACKAGE_ROOT, "skills", sub, "SKILL.md"), path.join(subDest, "SKILL.md"), { force: true });
+    fs.writeFileSync(
+      path.join(subDest, MARKER),
+      JSON.stringify({ name: sub, suite: SKILL_NAME, version, suiteDir: dest, installedAt: new Date().toISOString() }, null, 2) + "\n"
+    );
+  }
+  fs.cpSync(path.join(PACKAGE_ROOT, "skills", "ROUTING.md"), path.join(parent, "paper-research-ROUTING.md"), { force: true });
+
+  console.log(`Installed ${SKILL_NAME} v${version} suite to:\n  ${dest}`);
+  console.log(`Sub-skills installed alongside: ${SUB_SKILLS.join(", ")}`);
+  console.log(`Routing guide: ${path.join(dest, "skills", "ROUTING.md")}`);
   console.log(
     `\nNext: the skill CLI needs Python 3.12+ with pymupdf, numpy, and optionally sqlite-vec for the vector index, e.g.\n` +
       `  python3 -m venv .venv && .venv/bin/pip install pymupdf numpy sqlite-vec\n` +
