@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/Artyomza312/paper-research-skill/issues"
   },
-  "description": "One-command installer for the paper-research-skill agent skill: fail-closed, provenance-tracked academic paper research with mechanical anti-hallucination verification.",
+  "description": "One-command installer for the paper-research skill suite: paper-research, paper-visuals, and paper-slides. Fail-closed, provenance-tracked academic paper research.",
   "engines": {
     "node": ">=18"
   },
@@ -19,7 +19,10 @@
     "examples/",
     "LICENSE",
     "NOTICE",
-    "README.md"
+    "README.md",
+    "skills/",
+    "visuals.py",
+    "slides.py"
   ],
   "homepage": "https://github.com/Artyomza312/paper-research-skill",
   "keywords": [
@@ -37,5 +40,5 @@
     "type": "git",
     "url": "git+https://github.com/Artyomza312/paper-research-skill.git"
   },
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

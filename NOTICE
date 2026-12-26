@@ -1,5 +1,21 @@
-paper-research-skill
-Copyright 2026 Amirmahdi Ebrahimi
+NOTICE
+======
 
-This product includes software licensed under the Apache License, Version 2.0.
-See the LICENSE file for the full license text.
+paper-research-skill
+
+Third-Party Inspiration & Attribution
+-------------------------------------
+
+The `paper-visuals` tool design (`skills/paper-visuals/SKILL.md` and `visuals.py`)
+and its workflow rules (rendering exact quantitative charts and timelines as
+standalone HTML/SVG, keeping tables as native HTML/Markdown rather than PNG,
+restricting generated imagery to non-numeric illustrations, and ensuring the
+SVG path works offline without image tools or API keys) are inspired by:
+
+- `research-visuals` in `google-gemini/demolab`
+  https://github.com/google-gemini/demolab
+  Licensed under the Apache License, Version 2.0 (Apache-2.0).
+
+No code or documentation text from `google-gemini/demolab` was copied verbatim.
+`visuals.py`, `slides.py`, and the skill definitions in this repository are
+original implementations written for `paper-research-skill`.

@@ -233,6 +233,18 @@ python benchmarks/vector_bench.py --chunks 50000 --queries 20 --bf-queries 5 --t
 
 Measured on 50,000 synthetic chunks (`benchmarks/vector_bench_results.json`, `recall@10 = 1.0`): 60-dim `sqlite-vec` KNN averaged 20.74 ms vs 1,967.59 ms brute-force cosine (94.87x mean speedup); 384-dim averaged 61.93 ms vs 3,950.47 ms (63.79x).
 
+## Multi-tool suite (v0.3.0)
+
+One install provides three cooperating agent skills; see [`skills/ROUTING.md`](skills/ROUTING.md) for routing:
+
+- **paper-research** (`skills/paper-research/SKILL.md`) — store, embed, search, extract, rank, and verify papers.
+- **paper-visuals** (`skills/paper-visuals/SKILL.md`, `visuals.py`) — exact HTML/SVG charts and native tables from verified evidence; Nano Banana only for non-numeric illustration, transparent cutouts, and maps. Inspired by `research-visuals` in [google-gemini/demolab](https://github.com/google-gemini/demolab) (Apache-2.0); no text or code copied verbatim, see `NOTICE`.
+- **paper-slides** (`skills/paper-slides/SKILL.md`, `slides.py`) — fail-closed HTML slide decks from stored papers; every numeric claim must carry a source.
+
+### Showcase benchmark
+
+[`examples/showcase/index.html`](examples/showcase/index.html) is a 12-slide deck built by this tool from [`examples/showcase/data.json`](examples/showcase/data.json): the low-data CFD surrogate idea and five papers (Chen 2023, Manaserh 2022, Tang 2025, Wang 2023, Dogan 2022) with the Jin 2023 contrast, verified values only, inline SVG charts, and all six DOIs.
+
 ## Roadmap
 
 - **Phase 1 — Storage & Easy Access (completing now, v0.2.0):** Store papers locally in SQLite with chunk/page provenance, agent-performed concept embeddings, figure extraction, generic ranking, and an optional real `sqlite-vec` (`vec0`) vector database index with automatic brute-force cosine fallback and idempotent migration.
