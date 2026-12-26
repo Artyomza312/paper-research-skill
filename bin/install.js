@@ -48,7 +48,7 @@ Options:
 Re-running the installer is safe: it refreshes the skill files in place and
 leaves any other files in the destination untouched.
 
-Note: the skill's CLI (pra.py) needs Python 3.12+ with pymupdf and numpy.
+Note: the skill's CLI (pra.py) needs Python 3.12+ with pymupdf, numpy, and optionally sqlite-vec for the vector index.
 This installer only places the skill files; it does not install Python packages.`;
 }
 
@@ -135,8 +135,8 @@ function main() {
   console.log(`Installed ${SKILL_NAME} v${version} to:\n  ${dest}`);
   console.log(`Skill file: ${path.join(dest, "SKILL.md")}`);
   console.log(
-    `\nNext: the skill CLI needs Python 3.12+ with pymupdf and numpy, e.g.\n` +
-      `  python3 -m venv .venv && .venv/bin/pip install pymupdf numpy\n` +
+    `\nNext: the skill CLI needs Python 3.12+ with pymupdf, numpy, and optionally sqlite-vec for the vector index, e.g.\n` +
+      `  python3 -m venv .venv && .venv/bin/pip install pymupdf numpy sqlite-vec\n` +
       `Then run: python3 ${path.join(dest, "pra.py")} --help`
   );
 }
