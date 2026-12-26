@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paper-research-skill"
+version = "0.1.0"
+description = "Local, provenance-tracked academic paper research CLI with fail-closed verification, configurable ranking, and PDF figure extraction."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+authors = [
+  { name = "Amirmahdi Ebrahimi" },
+]
+dependencies = [
+  "pymupdf",
+  "numpy",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest",
+  "psutil",
+]
+
+[project.scripts]
+pra = "pra:main"
+
+[tool.setuptools]
+py-modules = ["pra", "ranking", "figures"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "adversarial"]
