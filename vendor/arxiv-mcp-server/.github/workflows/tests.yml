@@ -1,0 +1,112 @@
+name: Run Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+        # Pin the supported Apple Silicon image to avoid latest-image drift.
+        os: [ubuntu-latest, windows-latest, macos-15]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.11.30"
+          enable-cache: true
+
+      - name: Install Python version for uv
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install locked test environment
+        run: uv sync --locked --extra test
+        env:
+          UV_PYTHON: ${{ matrix.python-version }}
+
+      - name: Resolve optional extras from binary wheels
+        run: >-
+          uv pip compile pyproject.toml --extra pdf --extra pro
+          --only-binary :all:
+          --output-file "${{ runner.temp }}/arxiv-extras.txt"
+        env:
+          UV_PYTHON: ${{ matrix.python-version }}
+
+      - name: Run tests
+        run: uv run pytest --cov-report=xml
+        env:
+          UV_PYTHON: ${{ matrix.python-version }}
+
+      - name: Build candidate wheel
+        run: uv build --wheel --out-dir dist
+        env:
+          UV_PYTHON: ${{ matrix.python-version }}
+
+      - name: Smoke-test installed wheel over MCP
+        run: uv run python scripts/smoke_installed_wheel.py
+        env:
+          UV_PYTHON: ${{ matrix.python-version }}
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build --tag arxiv-mcp-server:ci .
+
+      - name: Verify installed package
+        run: |
+          docker run --rm --entrypoint python arxiv-mcp-server:ci -c \
+            "import importlib.metadata; print(importlib.metadata.version('arxiv-mcp-server'))"
+
+  mcpb-release-candidate:
+    # Validate exact macOS release artifacts before publication, without write access.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(github.head_ref, 'release-candidate')
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.11.30"
+          enable-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Build the release candidate bundle
+        run: bash scripts/build-mcpb.sh
+      - name: Exercise the actual packed candidate over MCP
+        env:
+          PYTHONPATH: ${{ github.workspace }}/mcpb-build/server/vendor
+        run: python scripts/smoke_mcpb.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arxiv-mcp-server-candidate-${{ matrix.os }}
+          path: mcpb-build/*.mcpb

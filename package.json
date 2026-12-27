@@ -6,13 +6,14 @@
   "bugs": {
     "url": "https://github.com/Artyomza312/paper-research-skill/issues"
   },
-  "description": "One-command installer for the paper-research skill suite: paper-research, paper-visuals, paper-slides, and research-visualize (vendored google-gemini/demolab). Fail-closed, provenance-tracked academic paper research.",
+  "description": "One-command installer for the paper-research skill suite: paper-search (OA-first discovery & download bridge), paper-research, paper-visuals, paper-slides, and research-visualize (vendored google-gemini/demolab). Fail-closed, provenance-tracked academic paper research.",
   "engines": {
     "node": ">=18"
   },
   "files": [
     "bin/",
     "SKILL.md",
+    "search_bridge.py",
     "pra.py",
     "ranking.py",
     "figures.py",
@@ -41,5 +42,5 @@
     "type": "git",
     "url": "git+https://github.com/Artyomza312/paper-research-skill.git"
   },
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

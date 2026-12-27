@@ -6,21 +6,64 @@ paper-research-skill
 Vendored Third-Party Software
 -----------------------------
 
-`vendor/demolab/` contains an unmodified copy of `google-gemini/demolab`
-(excluding `.git/`), kept strictly separate from `paper-research-skill`'s own
-source code and skill definitions:
+1. `vendor/demolab/` — unmodified copy of `google-gemini/demolab`
+   (excluding `.git/`), kept strictly separate from `paper-research-skill`'s
+   own source code and skill definitions:
+   - Project: `google-gemini/demolab` (Gemini DemoLab)
+   - Source: https://github.com/google-gemini/demolab
+   - Vendored commit: `19edd061dae1c4d792928177b7b8a16f0de8e7b6` (`plugin.json` version `1.3.0`)
+   - Author / attribution: Google Gemini
+   - License: Apache License, Version 2.0 (Apache-2.0)
+   - License file: `vendor/demolab/LICENSE`
+   - Upstream NOTICE file: None present at the vendored commit.
+   - Skills included: `deep-research`, `gemini-frontend-design`,
+     `nano-banana-parallax`, `research-visuals`.
 
-- Project: `google-gemini/demolab` (Gemini DemoLab)
-- Source: https://github.com/google-gemini/demolab
-- Vendored commit: `19edd061dae1c4d792928177b7b8a16f0de8e7b6` (`plugin.json` version `1.3.0`)
-- Author / attribution: Google Gemini
-- License: Apache License, Version 2.0 (Apache-2.0)
-- License file: `vendor/demolab/LICENSE`
-- Upstream NOTICE file: None present in the upstream repository at the vendored commit.
-- Skills included: `deep-research`, `gemini-frontend-design`,
-  `nano-banana-parallax`, `research-visuals`.
+2. `vendor/paper-search-mcp/` — copy of `openags/paper-search-mcp`
+   (excluding `.git/` and caches), with Sci-Hub and Google Scholar modules
+   isolated into `optional-scihub/` and `optional-scholar/` and gated off by
+   default (see `vendor/README.md` for exact local changes):
+   - Project: `openags/paper-search-mcp`
+   - Source: https://github.com/openags/paper-search-mcp
+   - Vendored commit: `cab1b5cc276a0cd004a0044003926a6440088049`
+   - Copyright / attribution: Copyright (c) 2025 OPENAGS
+   - License: MIT License
+   - License file: `vendor/paper-search-mcp/LICENSE`
+   - Upstream NOTICE file: None present at the vendored commit.
 
-See `vendor/README.md` for details and the separation policy.
+3. `vendor/arxiv-mcp-server/` — unmodified copy of `blazickjp/arxiv-mcp-server`
+   (excluding `.git/` and caches):
+   - Project: `blazickjp/arxiv-mcp-server`
+   - Source: https://github.com/blazickjp/arxiv-mcp-server
+   - Vendored commit: `d9c98930e756db876e6b4ae509f3dc4dd93e9bdd` (`v0.8.3`)
+   - Copyright / attribution: Copyright 2024 Joseph Blazick
+   - License: Apache License, Version 2.0 (Apache-2.0)
+   - License file: `vendor/arxiv-mcp-server/LICENSE`
+   - Upstream NOTICE file: None present at the vendored commit.
+
+4. `vendor/paper-lookup/` — unmodified copy of `skills/paper-lookup/` from
+   `K-Dense-AI/scientific-agent-skills` plus upstream root `LICENSE.md`:
+   - Project: `K-Dense-AI/scientific-agent-skills` (`paper-lookup` skill only)
+   - Source: https://github.com/K-Dense-AI/scientific-agent-skills
+   - Vendored commit: `e4e38c16181e688f379e7fbe287a9fae882b447d`
+   - Copyright / attribution: Copyright (c) 2025 K-Dense Inc.
+   - License: MIT License
+   - License file: `vendor/paper-lookup/LICENSE.md`
+   - Upstream NOTICE file: None present at the vendored commit.
+
+5. `vendor/paperdl/` — copy of `CharlesPikachu/paperdl`
+   (excluding `.git/` and caches), with the empty upstream Sci-Hub stub moved
+   into `optional-scihub/` (see `vendor/README.md` for details):
+   - Project: `CharlesPikachu/paperdl`
+   - Source: https://github.com/CharlesPikachu/paperdl
+   - Vendored commit: `ed97d27850eb968db1df5838e7987837755a2188` (`v0.2.0`)
+   - Copyright / attribution: Copyright 2022-2030 CharlesPikachu (Zhenchao Jin)
+   - License: Apache License, Version 2.0 (Apache-2.0)
+   - License file: `vendor/paperdl/LICENSE`
+   - Upstream NOTICE file: None present at the vendored commit.
+
+See `vendor/README.md` for details, security audit notes, and the separation
+policy.
 
 Third-Party Inspiration & Attribution
 -------------------------------------

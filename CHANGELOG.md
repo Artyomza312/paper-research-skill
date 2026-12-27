@@ -2,6 +2,26 @@
 
 All notable changes to `paper-research-skill` are documented in this file.
 
+## [0.5.0] - 2026-12-27
+
+Minor SemVer bump — Phase 2 adds OA-first academic paper search/download/bridge (`search_bridge.py`), four newly vendored reference/helper tools with optional Sci-Hub/Google Scholar isolation, the `paper-search` sub-skill, a plain-language research-assistant soul in root `SKILL.md`, updated `skills/ROUTING.md` and docs, and installer support for all five skills plus `search_bridge.py` and `vendor/`. No breaking changes to `pra.py`, `ranking.py`, `figures.py`, `visuals.py`, or `slides.py`.
+
+### Added
+- Vendored four additional third-party repositories cleanly under `vendor/` (excluding `.git/` and caches; full commit SHAs, licenses, and static security audit in `vendor/README.md` and `NOTICE`):
+  - `vendor/paper-search-mcp/` (`openags/paper-search-mcp`, MIT) with Sci-Hub and Google Scholar isolated into `optional-scihub/` and `optional-scholar/`, gated off by default behind `PAPER_SEARCH_MCP_ENABLE_SCIHUB=1` / `PAPER_SEARCH_MCP_ENABLE_SCHOLAR=1`.
+  - `vendor/arxiv-mcp-server/` (`blazickjp/arxiv-mcp-server`, Apache-2.0, unmodified).
+  - `vendor/paper-lookup/` (`K-Dense-AI/scientific-agent-skills` `skills/paper-lookup/` only, MIT, unmodified).
+  - `vendor/paperdl/` (`CharlesPikachu/paperdl`, Apache-2.0) with empty upstream Sci-Hub stub isolated into `optional-scihub/`.
+- `search_bridge.py` (stdlib-first + PyMuPDF): OA-first search (`openalex`, `semantic_scholar`, `crossref`, `arxiv`; fallback-only `unpaywall`, `core`), deterministic ID deduplication with explicit metadata conflict flagging, resumable SQLite queue, per-source rate limiting with `Retry-After`/backoff, atomic `.part` -> rename staging, fail-closed PDF verification (magic, gate/CAPTCHA scan, PyMuPDF open, title/DOI match, SHA-256 dedup), provenance manifests with secret redaction, and strict access-level handoff to `pra.py`. Drives `vendor/paper-lookup/scripts/arxiv_atom.py` and `openalex_abstract.py` via subprocess JSON exchange when present (with built-in fallbacks).
+- `skills/paper-search/SKILL.md` documenting the full search/download/bridge workflow, OA-first rule, plain-language optional-Sci-Hub explanation (off by default), env-only keys/email, all 11 queue status labels and access levels, manifest fields, rate limits, bulk download etiquette, and what to tell the user at each stage.
+- Tests in `tests/test_search_bridge.py` (14 offline tests) and `tests/test_installer_and_docs.py` (end-to-end installer execution, reinstall safety, foreign-dir refusal, cache filtering, version and docs consistency).
+
+### Changed
+- Rewrote root `SKILL.md` with a clear research-assistant soul: inspect project read-only, propose tailored plain-language next actions, ask one clear starting question, route via `skills/ROUTING.md`, and keep fail-closed rules prominent without dumping tool internals.
+- Updated `skills/ROUTING.md` with the `paper-search` route and a `Task -> Sub-Skill -> Entry Command` table covering all five skills.
+- Updated `bin/install.js`, `package.json`, and `pyproject.toml` to `0.5.0`: added `search_bridge.py` to `PAYLOAD`/`files`/`py-modules`, added `paper-search` to `SUB_SKILLS` (all five skills installed as siblings), and added a copy filter excluding `.git`, `__pycache__`, and cache/bytecode artifacts from installed trees while keeping reinstalls safe.
+- Updated `README.md` with a Phase 2 section (soul behavior, `search_bridge.py` overview, vendor table summary, optional-Sci-Hub note, install/usage examples) and updated `vendor/README.md` to reflect `search_bridge.py`'s `paper-lookup` integration and env-var gates.
+
 ## [0.4.0] - 2026-12-26
 
 Minor SemVer bump — adds a new backwards-compatible skill command (`research-visualize`), vendors an unmodified third-party skill library (`vendor/demolab/`, Apache-2.0) in a separate directory, and replaces the showcase benchmark deck (`examples/showcase/`) with a subtractive light editorial deck following `vendor/demolab/skills/research-visuals/SKILL.md`. No breaking changes to `pra.py`, `ranking.py`, `figures.py`, `visuals.py`, or `slides.py`.

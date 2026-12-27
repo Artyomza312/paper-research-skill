@@ -1,15 +1,69 @@
-# Paper Research Assistant (`paper-research-skill` v0.4.0)
+# Paper Research Assistant (`paper-research-skill` v0.5.0)
 
-A **multi-tool agent skill suite** for grounded academic research, evidence-backed visualization, and fail-closed self-contained presentations. Entry point: [`SKILL.md`](SKILL.md) · Routing: [`skills/ROUTING.md`](skills/ROUTING.md).
+A **five-skill agent research suite** for grounded academic research: open-access paper discovery and download, local provenance-tracked storage and verification, evidence-backed visualization, and fail-closed self-contained presentations. Entry point: [`SKILL.md`](SKILL.md) · Routing: [`skills/ROUTING.md`](skills/ROUTING.md).
 
 ## Multi-Tool Suite & Routing
 
 | Tool | Skill File | Implementation / Delegate | Responsibility |
 | --- | --- | --- | --- |
+| **`paper-search`** | [`skills/paper-search/SKILL.md`](skills/paper-search/SKILL.md) | `search_bridge.py` | OA-first multi-source search, DOI resolution, deduplication, conflict flagging, resumable download queue, fail-closed PDF verification, manifests, and gated handoff to `pra.py`. |
 | **`paper-research`** | [`skills/paper-research/SKILL.md`](skills/paper-research/SKILL.md) | `pra.py`, `ranking.py`, `figures.py` | Ingest, agent-embed, store, search, rank, extract PDF figures, and mechanically verify papers in SQLite. |
 | **`research-visualize`** | [`skills/research-visualize/SKILL.md`](skills/research-visualize/SKILL.md) | Delegates to [`vendor/demolab/skills/research-visuals/SKILL.md`](vendor/demolab/skills/research-visuals/SKILL.md) | Read stored/verified papers from `paper-research` and delegate subtractive visual/slide design directly to Google Gemini's vendored `research-visuals` skill (exact HTML/SVG, native tables, Nano Banana only for non-numeric cutouts/illustrations/maps). |
 | **`paper-visuals`** | [`skills/paper-visuals/SKILL.md`](skills/paper-visuals/SKILL.md) | `visuals.py` | Turn verified evidence into exact standalone HTML/SVG charts and native HTML/Markdown tables programmatically. |
 | **`paper-slides`** | [`skills/paper-slides/SKILL.md`](skills/paper-slides/SKILL.md) | `slides.py` | Build self-contained HTML slide decks (keyboard navigation, slide counter, print CSS, inline SVG) from JSON specs where every numeric claim carries a `source` (fail-closed on missing `source`). |
+
+## Phase 2: Search, Download & Bridge (`v0.5.0`)
+
+### Assistant Soul (How It Greets You)
+
+When activated in a project directory, [`SKILL.md`](SKILL.md) acts as a calm, plain-language research assistant:
+
+1. **Inspects your project read-only** — topic, existing papers/PDFs/SQLite DB, visible gaps, and likely goals.
+2. **Proactively offers tailored next actions in plain language** — find & download open-access papers, store/organize locally, rank against a profile, extract verified numbers/figures, or build clean visuals/slides. No tool internals dumped up front.
+3. **Asks one clear question to start**, then routes to the right sub-skill via [`skills/ROUTING.md`](skills/ROUTING.md).
+
+### OA-First Search, Download & Bridge (`search_bridge.py`)
+
+- **Default OA-first sources:** `openalex`, `semantic_scholar`, `crossref`, `arxiv`. Fallback-only: `unpaywall` (needs `UNPAYWALL_EMAIL`) and `core` (optional, needs `CORE_API_KEY`).
+- **Local env only for keys/email:** `OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY`, `CORE_API_KEY`, `UNPAYWALL_EMAIL`, `CROSSREF_MAILTO` — automatically redacted from URLs, errors, SQLite rows, and manifests.
+- **Deterministic dedup & conflict flags:** merges exact IDs only (DOI -> bare arXiv ID -> Semantic Scholar ID -> OpenAlex ID), never auto-merges on title/year/author similarity, and keeps/flags metadata conflicts (`title`, `year`, `doi`, `venue`).
+- **Resumable SQLite queue & fail-closed PDF verification:** rate-limited, retries with backoff/`Retry-After`, atomic `.part` -> rename staging, checks `%PDF-` magic, HTML/login/CAPTCHA gates, PyMuPDF open, title/DOI match, and SHA-256 deduplication. Only `verified` papers are handed to `pra.py` with `access_level="full"`; `abstract_only`, `metadata_only`, and `paywalled_no_oa` stay strictly labelled and blocked from full-text claims.
+- **Optional Sci-Hub & Google Scholar (OFF by default):** Sci-Hub is an unofficial third-party site that serves paywalled papers without publisher authorization (carrying legal/copyright risks, and its vendored `sci_hub.py` disables TLS verification with `verify=False`). Both Sci-Hub and Google Scholar are isolated into `optional-scihub/` and `optional-scholar/` folders, never imported or invoked unless the user explicitly sets `PAPER_SEARCH_ENABLE_SCIHUB=1` / `PAPER_SEARCH_ENABLE_SCHOLAR=1` (or `PAPER_SEARCH_MCP_ENABLE_*=1` for direct vendor use). Deleting those folders breaks nothing.
+
+### Vendored Tools Summary
+
+All third-party code stays strictly separate inside `vendor/` (full audit, commits, and local isolation details in [`vendor/README.md`](vendor/README.md)):
+
+| Directory | Upstream | License | Role in Suite |
+| --- | --- | --- | --- |
+| `vendor/demolab/` | `google-gemini/demolab` | Apache-2.0 | Unmodified visual skill library; `research-visualize` delegates to `research-visuals`. |
+| `vendor/paper-lookup/` | `K-Dense-AI/scientific-agent-skills` (`skills/paper-lookup/`) | MIT | `search_bridge.py` drives pure-stdlib `arxiv_atom.py` and `openalex_abstract.py` via subprocess JSON exchange (with built-in fallbacks). |
+| `vendor/paper-search-mcp/` | `openags/paper-search-mcp` | MIT | Reference vendored repo (Sci-Hub & Google Scholar isolated and off by default); not imported on normal paths. |
+| `vendor/arxiv-mcp-server/` | `blazickjp/arxiv-mcp-server` | Apache-2.0 | Unmodified reference vendored repo; not imported on normal paths. |
+| `vendor/paperdl/` | `CharlesPikachu/paperdl` | Apache-2.0 | Reference vendored repo (empty Sci-Hub stub isolated); not imported on normal paths. |
+
+### One-Command Installer & `paper-search` Usage
+
+```bash
+# Install all 5 skills, search_bridge.py, pra.py, and vendor/ (reinstall-safe)
+npx paper-research-skill --target agents
+# Or from a local checkout:
+node bin/install.js --dir ~/.agents/skills/paper-research-skill
+
+# Search OA-first sources for a topic (or use --doi "10.1234/example")
+.venv/bin/python search_bridge.py search \
+  --query "low-data CFD surrogate data center cooling" \
+  --limit 10 --db papers.db --out candidates.json
+
+# Download, verify, and hand off verified full-text PDFs to pra.py
+.venv/bin/python search_bridge.py download \
+  --db papers.db --staging-dir staging/ \
+  --candidates-json candidates.json --manifest manifest.json
+
+# Check queue status and export provenance manifest
+.venv/bin/python search_bridge.py status --db papers.db
+.venv/bin/python search_bridge.py manifest --db papers.db --out manifest.json
+```
 
 ### Showcase Benchmark
 
@@ -206,8 +260,8 @@ Before assembling readable per-paper output (such as a Google Doc), run `pra.py 
 
 - **Phase 1 — Storage & Easy Access (completed in v0.2.0):** Store papers locally in SQLite with chunk/page provenance, agent-performed concept embeddings, figure extraction, generic ranking, and an optional real `sqlite-vec` (`vec0`) vector database index with automatic brute-force cosine fallback and idempotent migration.
 - **v0.3.0 — Multi-Tool Suite (`paper-research`, `paper-visuals`, `paper-slides`):** Modular routing, offline-first SVG chart generation (`visuals.py`), fail-closed self-contained HTML presentations (`slides.py`), and the low-data CFD showcase benchmark (`examples/showcase/`).
-- **Phase 2 — Validation Using Stored Papers:** Cross-paper and claim-level validation grounded in the stored corpus and provenance.
-- **Phase 3 — Memory:** Learn from researcher habits and preferences, building persistent memory and reusable skills over time.
+- **Phase 2 — OA-First Search, Download & Bridge (completed in v0.5.0):** Vendored scholarly discovery tools (`vendor/paper-search-mcp/`, `vendor/arxiv-mcp-server/`, `vendor/paper-lookup/`, `vendor/paperdl/`) with optional Sci-Hub/Scholar isolation, stdlib-first `search_bridge.py` (OA-first search, deduplication, resumable queue, fail-closed PDF verification, manifests), `skills/paper-search/SKILL.md`, and research-assistant soul entry point.
+- **Phase 3 — Memory & Cross-Paper Validation:** Cross-paper claim validation grounded in the stored corpus, plus persistent memory and reusable skills learned from researcher workflows.
 - **Phase 4 — Writing Assistance:** Evolve into an all-in-one local research and paper-writing tool grounded in verified citations.
 
 ## Running Tests & Benchmark
@@ -243,6 +297,6 @@ No hidden services, cloud keys, or license is selected yet in this repository (s
 
 ## Attribution & Vendored Skills
 
-- **`vendor/demolab/`:** Unmodified vendored copy of [`google-gemini/demolab`](https://github.com/google-gemini/demolab) (commit `19edd061dae1c4d792928177b7b8a16f0de8e7b6`, `plugin.json` `1.3.0`), licensed under Apache-2.0 (`vendor/demolab/LICENSE`; no upstream `NOTICE` file). Kept strictly separate from our own code; see [`vendor/README.md`](vendor/README.md) and [`NOTICE`](NOTICE).
+- **Vendored third-party components (`vendor/`):** `vendor/demolab/` (`google-gemini/demolab`, Apache-2.0), `vendor/paper-lookup/` (`K-Dense-AI/scientific-agent-skills` `skills/paper-lookup/`, MIT), `vendor/paper-search-mcp/` (`openags/paper-search-mcp`, MIT), `vendor/arxiv-mcp-server/` (`blazickjp/arxiv-mcp-server`, Apache-2.0), and `vendor/paperdl/` (`CharlesPikachu/paperdl`, Apache-2.0). Kept strictly separate from our own code; see [`vendor/README.md`](vendor/README.md) and [`NOTICE`](NOTICE) for exact commits, licenses, audit notes, and local isolation changes.
 - **`research-visualize` (`skills/research-visualize/SKILL.md`):** Delegates visual and slide design directly to `vendor/demolab/skills/research-visuals/SKILL.md` (Google Gemini, Apache-2.0).
 - **`paper-visuals` (`skills/paper-visuals/SKILL.md` and `visuals.py`):** Inspired by `research-visuals` in `google-gemini/demolab` (Apache-2.0). Original implementation; no text or code copied verbatim. See [`NOTICE`](NOTICE) for full details.

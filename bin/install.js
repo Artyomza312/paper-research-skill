@@ -11,6 +11,7 @@ const PACKAGE_ROOT = path.resolve(__dirname, "..");
 const PAYLOAD = [
   "SKILL.md",
   "skills",
+  "search_bridge.py",
   "pra.py",
   "ranking.py",
   "figures.py",
@@ -22,7 +23,21 @@ const PAYLOAD = [
   "NOTICE",
   "README.md",
 ];
-const SUB_SKILLS = ["paper-research", "paper-visuals", "paper-slides", "research-visualize"];
+const SUB_SKILLS = [
+  "paper-search",
+  "paper-research",
+  "paper-visuals",
+  "paper-slides",
+  "research-visualize",
+];
+const SKIP_DIR_NAMES = new Set([".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"]);
+
+function shouldCopy(src) {
+  const base = path.basename(src);
+  if (SKIP_DIR_NAMES.has(base)) return false;
+  if (base.endsWith(".pyc") || base.endsWith(".pyo")) return false;
+  return true;
+}
 
 const TARGETS = {
   agents: () => path.join(os.homedir(), ".agents", "skills", SKILL_NAME),
@@ -125,6 +140,7 @@ function main() {
     fs.cpSync(path.join(PACKAGE_ROOT, item), path.join(dest, item), {
       recursive: true,
       force: true,
+      filter: shouldCopy,
     });
   }
 
@@ -137,7 +153,7 @@ function main() {
     JSON.stringify({ name: SKILL_NAME, version, installedAt: new Date().toISOString() }, null, 2) + "\n"
   );
 
-  // Install each sub-skill as a sibling folder so agents discover all three.
+  // Install each sub-skill as a sibling folder so agents discover all five.
   const parent = path.dirname(dest);
   for (const sub of SUB_SKILLS) {
     const subDest = path.join(parent, sub);
@@ -155,9 +171,11 @@ function main() {
   console.log(`Sub-skills installed alongside: ${SUB_SKILLS.join(", ")}`);
   console.log(`Routing guide: ${path.join(dest, "skills", "ROUTING.md")}`);
   console.log(
-    `\nNext: the skill CLI needs Python 3.12+ with pymupdf, numpy, and optionally sqlite-vec for the vector index, e.g.\n` +
+    `\nNext: the skill CLIs need Python 3.12+ with pymupdf, numpy, and optionally sqlite-vec for the vector index, e.g.\n` +
       `  python3 -m venv .venv && .venv/bin/pip install pymupdf numpy sqlite-vec\n` +
-      `Then run: python3 ${path.join(dest, "pra.py")} --help`
+      `Then run:\n` +
+      `  python3 ${path.join(dest, "search_bridge.py")} --help\n` +
+      `  python3 ${path.join(dest, "pra.py")} --help`
   );
 }
 
