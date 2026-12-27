@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paper-research-skill"
-version = "0.4.0"
-description = "Local, provenance-tracked academic paper research CLI with fail-closed verification, configurable ranking, and PDF figure extraction."
+version = "0.5.0"
+description = "Local, provenance-tracked academic paper research CLI with OA-first search/download bridge, fail-closed verification, configurable ranking, and PDF figure extraction."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
@@ -38,7 +38,7 @@ test = [
 pra = "pra:main"
 
 [tool.setuptools]
-py-modules = ["pra", "ranking", "figures"]
+py-modules = ["pra", "ranking", "figures", "visuals", "slides", "search_bridge"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "adversarial"]
