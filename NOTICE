@@ -3,19 +3,48 @@ NOTICE
 
 paper-research-skill
 
+Vendored Third-Party Software
+-----------------------------
+
+`vendor/demolab/` contains an unmodified copy of `google-gemini/demolab`
+(excluding `.git/`), kept strictly separate from `paper-research-skill`'s own
+source code and skill definitions:
+
+- Project: `google-gemini/demolab` (Gemini DemoLab)
+- Source: https://github.com/google-gemini/demolab
+- Vendored commit: `19edd061dae1c4d792928177b7b8a16f0de8e7b6` (`plugin.json` version `1.3.0`)
+- Author / attribution: Google Gemini
+- License: Apache License, Version 2.0 (Apache-2.0)
+- License file: `vendor/demolab/LICENSE`
+- Upstream NOTICE file: None present in the upstream repository at the vendored commit.
+- Skills included: `deep-research`, `gemini-frontend-design`,
+  `nano-banana-parallax`, `research-visuals`.
+
+See `vendor/README.md` for details and the separation policy.
+
 Third-Party Inspiration & Attribution
 -------------------------------------
+
+The `research-visualize` command (`skills/research-visualize/SKILL.md`) delegates
+visual and slide design directly to `vendor/demolab/skills/research-visuals/SKILL.md`
+(Apache-2.0, Google Gemini).
 
 The `paper-visuals` tool design (`skills/paper-visuals/SKILL.md` and `visuals.py`)
 and its workflow rules (rendering exact quantitative charts and timelines as
 standalone HTML/SVG, keeping tables as native HTML/Markdown rather than PNG,
 restricting generated imagery to non-numeric illustrations, and ensuring the
-SVG path works offline without image tools or API keys) are inspired by:
+SVG path works offline without image tools or API keys) are inspired by
+`research-visuals` in `google-gemini/demolab` (Apache-2.0). No code or
+documentation text from `google-gemini/demolab` was copied verbatim into
+`visuals.py`, `slides.py`, or `skills/paper-*`; those remain original
+implementations written for `paper-research-skill`.
 
-- `research-visuals` in `google-gemini/demolab`
-  https://github.com/google-gemini/demolab
-  Licensed under the Apache License, Version 2.0 (Apache-2.0).
+Showcase Illustration Attribution
+---------------------------------
 
-No code or documentation text from `google-gemini/demolab` was copied verbatim.
-`visuals.py`, `slides.py`, and the skill definitions in this repository are
-original implementations written for `paper-research-skill`.
+`examples/showcase/assets/rack-airflow-cutaway.png` (base64-inlined into
+`examples/showcase/index.html` Slide 1) is a non-numeric, text-free isometric
+server-rack airflow schematic generated using the host environment's built-in
+`image-generator` tool (powered by Nano Banana). All quantitative charts,
+tables, and numbers in `examples/showcase/index.html` are rendered directly in
+HTML/SVG from `examples/showcase/data.json`.

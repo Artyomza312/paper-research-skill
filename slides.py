@@ -13,7 +13,9 @@ Builds a single-file presentation with:
 from __future__ import annotations
 
 import argparse
+import base64
 import html
+import mimetypes
 import json
 from pathlib import Path
 import re
@@ -334,14 +336,30 @@ def _render_footer(sources: Sequence[str], deck_footer: str, index: int, total: 
     )
 
 
-def _render_slide_body(slide: dict[str, Any], theme: str) -> str:
+def _image_data_uri(slide: dict[str, Any], base_dir: Path | None) -> str:
+    """Embed a slide image (generated illustration, never data) as data URI."""
+    img = slide.get("image")
+    if not img:
+        return ""
+    path = Path(str(img))
+    if not path.is_absolute() and base_dir is not None:
+        path = base_dir / path
+    if not path.exists():
+        raise SlidesError(f"slide image not found: {img}")
+    mime = mimetypes.guess_type(path.name)[0] or "image/webp"
+    return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
+
+
+def _render_slide_body(slide: dict[str, Any], theme: str, base_dir: Path | None = None) -> str:
     layout = slide["layout"]
     if layout == "title":
         kicker = str(slide.get("kicker", "")).strip()
         title = str(slide.get("title", "")).strip()
         subtitle = str(slide.get("subtitle", "")).strip()
         meta = slide.get("meta") or []
-        parts = ['<div class="title-layout">']
+        uri = _image_data_uri(slide, base_dir)
+        hero = f'<div class="hero-bg" style="background-image:url({uri})"></div><div class="hero-shade"></div>' if uri else ""
+        parts = [hero, '<div class="title-layout">']
         if kicker:
             parts.append(f'<div class="hero-kicker">{_esc(kicker)}</div>')
         parts.append(f'<h1 class="hero-title">{_esc(title)}</h1>')
@@ -356,7 +374,9 @@ def _render_slide_body(slide: dict[str, Any], theme: str) -> str:
         return "\n".join(parts)
 
     if layout == "statement":
-        parts = [_render_header(slide), '<div class="slide-body">']
+        uri = _image_data_uri(slide, base_dir)
+        img_html = f'<figure class="split-media"><img src="{uri}" alt=""><figcaption>{_esc(slide.get("image_caption",""))}</figcaption></figure>' if uri else ""
+        parts = [_render_header(slide), '<div class="slide-body split-body">' if uri else '<div class="slide-body">', '<div class="split-main">' if uri else ""]
         lead = str(slide.get("lead", "")).strip()
         if lead:
             parts.append(f'<p class="lead">{_esc(lead)}</p>')
@@ -366,16 +386,22 @@ def _render_slide_body(slide: dict[str, Any], theme: str) -> str:
         callout = str(slide.get("callout", "")).strip()
         if callout:
             parts.append(f'<div class="callout">{_esc(callout)}</div>')
+        if uri:
+            parts.append("</div>" + img_html)
         parts.append("</div>")
         return "\n".join(parts)
 
     if layout == "paper":
-        parts = [_render_header(slide), '<div class="slide-body">']
+        uri = _image_data_uri(slide, base_dir)
+        img_html = f'<figure class="split-media"><img src="{uri}" alt=""><figcaption>{_esc(slide.get("image_caption",""))}</figcaption></figure>' if uri else ""
+        parts = [_render_header(slide), '<div class="slide-body split-body">' if uri else '<div class="slide-body">', '<div class="split-main">' if uri else ""]
         parts.append(_render_metrics(slide.get("metrics")))
         parts.append(_render_bullets(slide.get("bullets")))
         caveat = str(slide.get("caveat", "")).strip()
         if caveat:
             parts.append(f'<div class="callout callout-warn"><strong>Scope note:</strong> {_esc(caveat)}</div>')
+        if uri:
+            parts.append("</div>" + img_html)
         parts.append("</div>")
         return "\n".join(parts)
 
@@ -920,6 +946,39 @@ html, body {
     break-after: auto;
   }
 }
+
+/* --- Showcase-grade visual system (v0.4.0) --- */
+.slide { overflow:hidden; animation: slideIn .65s cubic-bezier(.22,1,.36,1); }
+@keyframes slideIn { from { opacity:0; transform: translateY(26px) scale(.995);} to {opacity:1; transform:none;} }
+.slide.active .hero-title, .slide.active h2 { animation: rise .8s .05s both cubic-bezier(.22,1,.36,1); }
+.slide.active .lead, .slide.active .hero-subtitle { animation: rise .8s .18s both; }
+.slide.active .metric-card, .slide.active .pill { animation: rise .7s both; }
+.slide.active .metric-card:nth-child(2){animation-delay:.12s}.slide.active .metric-card:nth-child(3){animation-delay:.22s}.slide.active .metric-card:nth-child(4){animation-delay:.32s}
+@keyframes rise { from{opacity:0; transform:translateY(18px)} to{opacity:1; transform:none} }
+.hero-bg{position:absolute; inset:0; background-size:cover; background-position:center; animation:kenburns 18s ease-in-out infinite alternate;}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.08) translateX(-1.5%)}}
+.hero-shade{position:absolute; inset:0; background:linear-gradient(100deg, rgba(3,10,22,.92) 18%, rgba(3,10,22,.55) 55%, rgba(3,10,22,.15)), linear-gradient(0deg, rgba(3,10,22,.85), transparent 45%);}
+.layout-title .title-layout{position:relative; z-index:2; max-width:72%;}
+.hero-title{font-size:clamp(2.6rem,5.2vw,4.6rem); line-height:1.02; letter-spacing:-.02em; text-wrap:balance;}
+.hero-kicker{color:#67e8f9; letter-spacing:.22em; text-transform:uppercase; font-weight:700;}
+.pill{backdrop-filter:blur(8px); background:rgba(8,47,73,.55); border:1px solid rgba(103,232,249,.45); color:#e0f2fe;}
+.split-body{display:grid; grid-template-columns:1.05fr .95fr; gap:2.2rem; align-items:center;}
+.split-media{margin:0; position:relative;}
+.split-media img{width:100%; height:min(58vh,560px); object-fit:cover; border-radius:20px; box-shadow:0 30px 80px rgba(0,0,0,.55); animation:kenburns 16s ease-in-out infinite alternate;}
+.split-media figcaption{position:absolute; left:14px; bottom:12px; padding:.35rem .7rem; border-radius:999px; background:rgba(3,10,22,.72); color:#bae6fd; font-size:.8rem; backdrop-filter:blur(6px);}
+.metric-card{background:linear-gradient(145deg, rgba(14,116,144,.28), rgba(15,23,42,.65)); border:1px solid rgba(103,232,249,.28); border-radius:16px;}
+.chart-frame{background:linear-gradient(160deg, rgba(8,47,73,.5), rgba(2,6,23,.75)); border:1px solid rgba(103,232,249,.22); border-radius:20px; box-shadow:0 24px 60px rgba(0,0,0,.45);}
+.contrast-col{border-radius:20px;}
+.progress-bar{background:linear-gradient(90deg,#22d3ee,#f59e0b);}
+@media (max-width:900px){.split-body{grid-template-columns:1fr}.layout-title .title-layout{max-width:100%}}
+
+.slides-viewport{max-width:min(1520px,96vw)}
+.slide{min-height:min(860px,calc(100vh - 96px)); padding:54px 64px 30px; border-radius:24px; position:relative;}
+.slide-header h2{font-size:clamp(2rem,3.2vw,3rem)}
+.lead{font-size:1.45rem}.slide-body{font-size:1.12rem}
+.chart-frame svg{width:100%; height:auto;}
+.metric-value{font-size:2.4rem}
+body{background:radial-gradient(1100px 600px at 15% -10%, rgba(14,116,144,.35), transparent 60%), radial-gradient(900px 500px at 95% 110%, rgba(245,158,11,.16), transparent 55%), var(--bg);}
 """
 
 _THEME_TOKENS = {
@@ -1006,7 +1065,7 @@ _JS = """
 """
 
 
-def build_deck_html(spec: dict[str, Any]) -> str:
+def build_deck_html(spec: dict[str, Any], base_dir: str | Path | None = None) -> str:
     """Validate spec (fail-closed) and render a self-contained HTML slide deck."""
     per_slide_sources = validate_deck_spec(spec)
     theme = str(spec.get("theme", "dark")).strip()
@@ -1022,7 +1081,7 @@ def build_deck_html(spec: dict[str, Any]) -> str:
     rendered_slides: list[str] = []
     for idx, slide in enumerate(slides):
         active_cls = " active" if idx == 0 else ""
-        body_html = _render_slide_body(slide, theme)
+        body_html = _render_slide_body(slide, theme, Path(base_dir) if base_dir else None)
         footer_html = _render_footer(per_slide_sources[idx], deck_footer, idx, total)
         rendered_slides.append(
             f'<section class="slide layout-{_esc(slide["layout"])}{active_cls}" '
@@ -1062,7 +1121,7 @@ def build_deck_html(spec: dict[str, Any]) -> str:
 def build_deck_from_file(spec_path: str | Path, out_path: str | Path) -> Path:
     """Read JSON spec, validate fail-closed, and write self-contained HTML deck."""
     raw = json.loads(Path(spec_path).read_text(encoding="utf-8"))
-    html_out = build_deck_html(raw)
+    html_out = build_deck_html(raw, base_dir=Path(spec_path).parent)
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(html_out, encoding="utf-8")

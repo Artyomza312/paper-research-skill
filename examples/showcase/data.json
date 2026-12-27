@@ -1,0 +1,473 @@
+{
+  "title": "Low-Data CFD Surrogates for Data-Center Cooling",
+  "subtitle": "Benchmark review of five core papers and one high-data contrast",
+  "theme": "light",
+  "footer": "paper-research-skill",
+  "slides": [
+    {
+      "layout": "title",
+      "kicker": "Showcase Benchmark • Data-Center Cooling CFD",
+      "title": "Low-Data CFD Surrogates for Data-Center Cooling",
+      "subtitle": "Can a carefully scoped surrogate achieve sub-1 C accuracy with tens of Fluent runs instead of thousands?",
+      "meta": [
+        "5 Core Papers",
+        "1 High-Data Contrast",
+        "Verified Values Only",
+        "Offline Self-Contained HTML"
+      ]
+    },
+    {
+      "layout": "statement",
+      "kicker": "Research Question",
+      "title": "The Idea: Match Problem Scope to a Small Run Budget",
+      "lead": "Instead of predicting a full 3D temperature field from hundreds of inputs, we ask whether a low-dimensional scalar surrogate can deliver reliable cooling predictions with a modest Fluent simulation budget.",
+      "bullets": [
+        "Target output: a scalar cooling metric rather than a full 3D spatial field.",
+        "Input space: low-dimensional parameters instead of high-dimensional parameter vectors.",
+        "Evidence base: five low-budget papers contrasted against one high-data 3D-field study.",
+        "Provenance rule: every number on these slides traces directly to a verified paper DOI."
+      ],
+      "callout": "Core hypothesis: shrinking output and input dimension is the single strongest lever for cutting CFD sample count."
+    },
+    {
+      "layout": "chart",
+      "kicker": "The Bottleneck",
+      "title": "Why Run Budget Dominates Surrogate Design",
+      "subtitle": "Reported CFD simulation counts span nearly two orders of magnitude across these six studies.",
+      "chart": {
+        "chart_type": "bar",
+        "title": "Reported CFD Run / Simulation Counts",
+        "subtitle": "Five low-budget studies (20–64 runs) vs. Jin 2023 (1819 simulations)",
+        "unit": "runs",
+        "caption": "Wang 2023 total = 10 calibration simulations + 15 POD snapshots. Linear scale highlights the budget gap.",
+        "width": 980,
+        "height": 420,
+        "data": [
+          {
+            "label": "Dogan 2022",
+            "value": 20,
+            "unit": "cases",
+            "source": "Dogan 2022, DOI: 10.3390/en15176438"
+          },
+          {
+            "label": "Wang 2023 (10+15)",
+            "value": 25,
+            "unit": "sims",
+            "source": "Wang 2023, DOI: 10.1145/3604283"
+          },
+          {
+            "label": "Tang 2025",
+            "value": 32,
+            "unit": "runs",
+            "source": "Tang 2025, DOI: 10.1016/j.applthermaleng.2024.125310"
+          },
+          {
+            "label": "Chen 2023",
+            "value": 54,
+            "unit": "runs",
+            "source": "Chen 2023, DOI: 10.1007/s12273-023-1022-4"
+          },
+          {
+            "label": "Manaserh 2022",
+            "value": 64,
+            "unit": "runs",
+            "source": "Manaserh 2022, DOI: 10.1016/j.apenergy.2021.117846"
+          },
+          {
+            "label": "Jin 2023 (contrast)",
+            "value": 1819,
+            "unit": "sims",
+            "color": "#fbbf24",
+            "source": "Jin 2023, DOI: 10.1016/j.icheatmasstransfer.2023.106645"
+          }
+        ]
+      },
+      "notes": [
+        "Every bar reflects the exact verified simulation count reported for that study; Jin 2023 is shown for contrast."
+      ]
+    },
+    {
+      "layout": "paper",
+      "kicker": "Core Paper 1 of 5 • Closest Architectural Match",
+      "title": "Chen 2023 — GPR for Scalar Rack Hot-Spot Temperature",
+      "subtitle": "DOI: 10.1007/s12273-023-1022-4",
+      "metrics": [
+        {
+          "label": "Fluent Runs",
+          "value": "54",
+          "unit": "runs",
+          "source": "Chen 2023, DOI: 10.1007/s12273-023-1022-4"
+        },
+        {
+          "label": "Inputs",
+          "value": "3",
+          "unit": "inputs",
+          "source": "Chen 2023, DOI: 10.1007/s12273-023-1022-4"
+        },
+        {
+          "label": "Test RMSE",
+          "value": "0.4",
+          "unit": "C",
+          "highlight": true,
+          "source": "Chen 2023, DOI: 10.1007/s12273-023-1022-4"
+        },
+        {
+          "label": "Test R2",
+          "value": "0.9993",
+          "highlight": true,
+          "source": "Chen 2023, DOI: 10.1007/s12273-023-1022-4"
+        }
+      ],
+      "bullets": [
+        "Output: scalar rack hot-spot temperature.",
+        "Surrogate model: Gaussian Process Regression (GPR) built on Fluent runs.",
+        "Demonstrates high accuracy with only three inputs and fifty-four CFD evaluations."
+      ]
+    },
+    {
+      "layout": "paper",
+      "kicker": "Core Paper 2 of 5 • Component Compact Modeling",
+      "title": "Manaserh 2022 — ML Compact Model of IT Equipment",
+      "subtitle": "DOI: 10.1016/j.apenergy.2021.117846",
+      "metrics": [
+        {
+          "label": "Total Runs",
+          "value": "64",
+          "unit": "runs",
+          "highlight": true,
+          "source": "Manaserh 2022, DOI: 10.1016/j.apenergy.2021.117846"
+        },
+        {
+          "label": "Model Type",
+          "value": "ML",
+          "unit": "compact",
+          "source": "Manaserh 2022, DOI: 10.1016/j.apenergy.2021.117846"
+        },
+        {
+          "label": "Validation",
+          "value": "AMCA",
+          "unit": "lab",
+          "source": "Manaserh 2022, DOI: 10.1016/j.apenergy.2021.117846"
+        }
+      ],
+      "bullets": [
+        "Models IT equipment using server power, flow rate, and outlet temperature.",
+        "Validated in an AMCA laboratory setting rather than relying solely on simulation.",
+        "Shows a practical compact-model boundary representation within a 64-run budget."
+      ],
+      "caveat": "No single scalar temperature error value is included in our verified summary for this paper; marked n/a on the error axis."
+    },
+    {
+      "layout": "paper",
+      "kicker": "Core Paper 3 of 5 • Field-Level Reduced-Order Model",
+      "title": "Tang 2025 — POD Reduced-Order Model for Fields",
+      "subtitle": "DOI: 10.1016/j.applthermaleng.2024.125310",
+      "metrics": [
+        {
+          "label": "CFD Runs",
+          "value": "32",
+          "unit": "runs",
+          "source": "Tang 2025, DOI: 10.1016/j.applthermaleng.2024.125310"
+        },
+        {
+          "label": "Mean Error",
+          "value": "~0.4",
+          "unit": "C",
+          "highlight": true,
+          "source": "Tang 2025, DOI: 10.1016/j.applthermaleng.2024.125310"
+        },
+        {
+          "label": "Maximum Error",
+          "value": "5.5",
+          "unit": "C",
+          "source": "Tang 2025, DOI: 10.1016/j.applthermaleng.2024.125310"
+        }
+      ],
+      "bullets": [
+        "Uses Proper Orthogonal Decomposition (POD) to reconstruct velocity and temperature fields.",
+        "Achieves low average error (~0.4 C) from 32 runs.",
+        "Peak field error reaches 5.5 C — a clear warning about evaluating full-field ROMs solely by mean error."
+      ]
+    },
+    {
+      "layout": "paper",
+      "kicker": "Core Paper 4 of 5 • Physics + Knowledge Reduction",
+      "title": "Wang 2023 — Knowledge-Based Calibration & POD",
+      "subtitle": "DOI: 10.1145/3604283",
+      "metrics": [
+        {
+          "label": "Calibration Sims",
+          "value": "10",
+          "unit": "sims",
+          "source": "Wang 2023, DOI: 10.1145/3604283"
+        },
+        {
+          "label": "POD Snapshots",
+          "value": "15",
+          "unit": "snapshots",
+          "source": "Wang 2023, DOI: 10.1145/3604283"
+        },
+        {
+          "label": "Hall 1 MAE",
+          "value": "0.57",
+          "unit": "C",
+          "highlight": true,
+          "source": "Wang 2023, DOI: 10.1145/3604283"
+        },
+        {
+          "label": "Hall 2 MAE",
+          "value": "0.88",
+          "unit": "C",
+          "highlight": true,
+          "source": "Wang 2023, DOI: 10.1145/3604283"
+        }
+      ],
+      "bullets": [
+        "Combines knowledge-based calibration with POD model reduction.",
+        "Reports sensor error below 1 C in both data-center halls (MAE 0.57 C and 0.88 C).",
+        "Uses 25 total simulations (10 calibration simulations + 15 POD snapshots)."
+      ]
+    },
+    {
+      "layout": "paper",
+      "kicker": "Core Paper 5 of 5 • Physics-Based Scalar Fitting",
+      "title": "Dogan 2022 — Scalar Server Pressure Drop",
+      "subtitle": "DOI: 10.3390/en15176438",
+      "metrics": [
+        {
+          "label": "CFD Cases",
+          "value": "20",
+          "unit": "cases",
+          "highlight": true,
+          "source": "Dogan 2022, DOI: 10.3390/en15176438"
+        },
+        {
+          "label": "Output",
+          "value": "Scalar",
+          "unit": "pressure drop",
+          "source": "Dogan 2022, DOI: 10.3390/en15176438"
+        },
+        {
+          "label": "Method",
+          "value": "Physics",
+          "unit": "fitting",
+          "source": "Dogan 2022, DOI: 10.3390/en15176438"
+        }
+      ],
+      "bullets": [
+        "Targets scalar server pressure drop using physics-based fitting across 20 CFD cases.",
+        "Illustrates how physical structure enables fitting with very few simulation cases."
+      ],
+      "caveat": "No experiment on the server itself, and no temperature error metric (excluded / n/a on the temperature-error comparison chart)."
+    },
+    {
+      "layout": "chart",
+      "kicker": "Evidence Synthesis",
+      "title": "Runs vs. Temperature Error (Verified Studies)",
+      "subtitle": "Log-scale run budget against reported temperature error metrics; papers without a verified temperature error are excluded honestly.",
+      "chart": {
+        "chart_type": "scatter",
+        "title": "CFD Run Budget vs. Reported Temperature Error (C)",
+        "subtitle": "Metrics differ by paper (RMSE, mean error, MAE, unseen-case error) and are labelled verbatim.",
+        "x_label": "Reported Simulations / Runs (log scale)",
+        "y_label": "Temperature Error (C)",
+        "log_x": true,
+        "x_ticks": [
+          15,
+          25,
+          50,
+          100,
+          250,
+          500,
+          1000,
+          2000
+        ],
+        "y_max": 2.4,
+        "width": 980,
+        "height": 500,
+        "caption": "Wang 2023 total = 10 calibration simulations + 15 POD snapshots. Tang 2025 plots mean (~0.4 C); max field error is 5.5 C (off axis).",
+        "points": [
+          {
+            "label": "Wang 2023: 0.57 C",
+            "x": 25,
+            "y": 0.57,
+            "x_unit": "sims (10+15)",
+            "y_unit": "C MAE",
+            "group": "primary",
+            "dx": 14,
+            "dy": -4,
+            "anchor": "start",
+            "note": "Hall 1 MAE",
+            "source": "Wang 2023, DOI: 10.1145/3604283"
+          },
+          {
+            "label": "Wang 2023: 0.88 C",
+            "x": 25,
+            "y": 0.88,
+            "x_unit": "sims (10+15)",
+            "y_unit": "C MAE",
+            "group": "primary",
+            "dx": 0,
+            "dy": -26,
+            "anchor": "middle",
+            "note": "Hall 2 MAE",
+            "source": "Wang 2023, DOI: 10.1145/3604283"
+          },
+          {
+            "label": "Tang 2025: ~0.4 C",
+            "x": 32,
+            "y": 0.4,
+            "x_unit": "runs",
+            "y_unit": "C mean",
+            "group": "secondary",
+            "dx": 0,
+            "dy": 22,
+            "anchor": "middle",
+            "note": "mean (max 5.5 C)",
+            "source": "Tang 2025, DOI: 10.1016/j.applthermaleng.2024.125310"
+          },
+          {
+            "label": "Chen 2023: 0.4 C",
+            "x": 54,
+            "y": 0.4,
+            "x_unit": "runs",
+            "y_unit": "C RMSE",
+            "group": "primary",
+            "dx": 14,
+            "dy": -4,
+            "anchor": "start",
+            "note": "RMSE, R2 = 0.9993",
+            "source": "Chen 2023, DOI: 10.1007/s12273-023-1022-4"
+          },
+          {
+            "label": "Jin 2023: 1.89 C",
+            "x": 1819,
+            "y": 1.89,
+            "x_unit": "sims",
+            "y_unit": "C unseen",
+            "group": "contrast",
+            "dx": -14,
+            "dy": -10,
+            "anchor": "end",
+            "note": "unseen (199 inputs, 3D)",
+            "source": "Jin 2023, DOI: 10.1016/j.icheatmasstransfer.2023.106645"
+          }
+        ]
+      },
+      "notes": [
+        "Dogan 2022 (20 CFD cases): n/a — targets scalar pressure drop and reports no temperature error.",
+        "Manaserh 2022 (64 runs): n/a — AMCA lab validation of IT compact model; no single temperature error metric listed in our verified set."
+      ]
+    },
+    {
+      "layout": "contrast",
+      "kicker": "Low-Data vs. High-Data Contrast",
+      "title": "Wang 2023 vs. Jin 2023",
+      "subtitle": "Structured model reduction against high-dimensional 3D field prediction.",
+      "columns": [
+        {
+          "tag": "Low-Data Benchmark",
+          "title": "Wang 2023",
+          "tone": "accent",
+          "metrics": [
+            {
+              "label": "Simulations",
+              "value": "10 + 15",
+              "note": "calibration + POD",
+              "source": "Wang 2023, DOI: 10.1145/3604283"
+            },
+            {
+              "label": "Sensor Error",
+              "value": "< 1 C",
+              "note": "MAE 0.57 & 0.88 C",
+              "highlight": true,
+              "source": "Wang 2023, DOI: 10.1145/3604283"
+            }
+          ],
+          "bullets": [
+            "Knowledge-based calibration paired with POD model reduction.",
+            "Evaluated across two halls with sub-1 C MAE."
+          ]
+        },
+        {
+          "tag": "High-Data Contrast",
+          "title": "Jin 2023",
+          "tone": "warn",
+          "metrics": [
+            {
+              "label": "Simulations",
+              "value": "1819",
+              "note": "199 inputs",
+              "source": "Jin 2023, DOI: 10.1016/j.icheatmasstransfer.2023.106645"
+            },
+            {
+              "label": "Unseen Error",
+              "value": "1.89 C",
+              "note": "3D temperature field",
+              "source": "Jin 2023, DOI: 10.1016/j.icheatmasstransfer.2023.106645"
+            }
+          ],
+          "bullets": [
+            "High-dimensional problem: 199 inputs targeting a full 3D temperature field.",
+            "Requires 1819 simulations yet still reports 1.89 C unseen-case error."
+          ]
+        }
+      ],
+      "takeaway": "Takeaway: problem formulation (inputs, output type, and physical structure) drives both simulation cost and achievable error."
+    },
+    {
+      "layout": "statement",
+      "kicker": "Conclusion for Our Project",
+      "title": "Recommended Design for Our Surrogate Pipeline",
+      "lead": "Grounded in the five low-budget studies and the Jin 2023 contrast, our project design deliberately stays narrow, structured, and measurable.",
+      "ordered": true,
+      "bullets": [
+        "Scalar output — focus on a single actionable thermal target instead of a full 3D field.",
+        "Low-dimensional inputs — keep the parameter space tight rather than dozens or hundreds of variables.",
+        "Fluent automation — script repeatable case setup, solve, and extraction end to end.",
+        "Gaussian Process — use GPR as the primary low-data surrogate, following Chen 2023.",
+        "Sample count fixed after run time/cost test — measure single-run Fluent wall time before locking final budget."
+      ],
+      "callout": "Next empirical gate: run a timed Fluent pilot before choosing the final sample count."
+    },
+    {
+      "layout": "sources",
+      "kicker": "Provenance & References",
+      "title": "Verified Sources & DOIs",
+      "subtitle": "All numbers presented in this deck originate solely from the six references listed below.",
+      "sources": [
+        {
+          "label": "Chen 2023",
+          "doi": "10.1007/s12273-023-1022-4",
+          "note": "54 Fluent runs, 3 inputs, scalar rack hot-spot temperature, GPR, test RMSE 0.4 C, R2 0.9993."
+        },
+        {
+          "label": "Manaserh 2022",
+          "doi": "10.1016/j.apenergy.2021.117846",
+          "note": "64 runs, ML compact model of IT equipment (server power, flow rate, outlet temperature), AMCA laboratory validation."
+        },
+        {
+          "label": "Tang 2025",
+          "doi": "10.1016/j.applthermaleng.2024.125310",
+          "note": "32 runs, POD reduced-order model, velocity and temperature fields, mean error ~0.4 C, max 5.5 C."
+        },
+        {
+          "label": "Wang 2023",
+          "doi": "10.1145/3604283",
+          "note": "10 calibration simulations + 15 POD snapshots, knowledge-based calibration and model reduction, sensor error < 1 C (MAE 0.57 and 0.88 C in two halls)."
+        },
+        {
+          "label": "Dogan 2022",
+          "doi": "10.3390/en15176438",
+          "note": "20 CFD cases, scalar server pressure drop, physics-based fitting, no experiment on the server itself."
+        },
+        {
+          "label": "Jin 2023 (contrast)",
+          "doi": "10.1016/j.icheatmasstransfer.2023.106645",
+          "note": "199 inputs, 3D temperature field, 1819 simulations, unseen-case error 1.89 C."
+        }
+      ],
+      "disclaimer": "Built offline by paper-research-skill v0.3.0 (slides.py + visuals.py). Zero external URLs, remote fonts, or rasterized charts."
+    }
+  ]
+}

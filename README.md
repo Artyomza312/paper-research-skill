@@ -1,140 +1,46 @@
-# paper-research-skill
+# Paper Research Assistant (`paper-research-skill` v0.4.0)
 
-A local, provenance-tracked academic paper research CLI (`pra.py`) and agent skill (`SKILL.md`) for grounded ingestion, agent-performed semantic indexing, chunk-cited extraction, configurable paper ranking, PDF figure extraction, and mechanical anti-hallucination verification.
+A **multi-tool agent skill suite** for grounded academic research, evidence-backed visualization, and fail-closed self-contained presentations. Entry point: [`SKILL.md`](SKILL.md) · Routing: [`skills/ROUTING.md`](skills/ROUTING.md).
 
-## What It Does
+## Multi-Tool Suite & Routing
 
-`paper-research-skill` stores academic papers and their extracted, page-numbered chunks in a local SQLite database (`papers.db`). It is built for workflows where every reported claim and number must remain traceable to its source chunk and page range:
+| Tool | Skill File | Implementation / Delegate | Responsibility |
+| --- | --- | --- | --- |
+| **`paper-research`** | [`skills/paper-research/SKILL.md`](skills/paper-research/SKILL.md) | `pra.py`, `ranking.py`, `figures.py` | Ingest, agent-embed, store, search, rank, extract PDF figures, and mechanically verify papers in SQLite. |
+| **`research-visualize`** | [`skills/research-visualize/SKILL.md`](skills/research-visualize/SKILL.md) | Delegates to [`vendor/demolab/skills/research-visuals/SKILL.md`](vendor/demolab/skills/research-visuals/SKILL.md) | Read stored/verified papers from `paper-research` and delegate subtractive visual/slide design directly to Google Gemini's vendored `research-visuals` skill (exact HTML/SVG, native tables, Nano Banana only for non-numeric cutouts/illustrations/maps). |
+| **`paper-visuals`** | [`skills/paper-visuals/SKILL.md`](skills/paper-visuals/SKILL.md) | `visuals.py` | Turn verified evidence into exact standalone HTML/SVG charts and native HTML/Markdown tables programmatically. |
+| **`paper-slides`** | [`skills/paper-slides/SKILL.md`](skills/paper-slides/SKILL.md) | `slides.py` | Build self-contained HTML slide decks (keyboard navigation, slide counter, print CSS, inline SVG) from JSON specs where every numeric claim carries a `source` (fail-closed on missing `source`). |
 
-- **Ingestion (`pra.py ingest`):** Extracts text from local PDF/text/Markdown files or public `http(s)` PDF URLs (with SSRF protection, 50 MB cap, 30 s timeout, and no paywall bypass), detects section headings heuristically, and splits content into provenance-tracked chunks (`page_start`, `page_end`, `section`).
-- **Agent-performed semantic indexing (`embed-export` / `embed-import`):** Exports chunks as JSONL for the reading agent to analyze and re-imports validated summaries, tags, entities, and 60-dimension concept scores with full provenance in SQLite table `agent_embeddings`.
-- **Grounded search & answers (`search`, `answer`):** Serves BM25 and agent concept-vector hybrid search alongside verbatim-cited answers that return `Not stated in the paper` when no sufficiently supported span exists.
-- **Real vector index (`sqlite-vec`, optional):** When the optional `sqlite-vec` extension is installed, vector search uses `vec0` virtual tables with cosine distance; otherwise it falls back automatically and safely to brute-force cosine. Existing databases migrate idempotently with `pra.py migrate-vectors`, and the original embedding tables remain the untouched source of truth.
-- **Structured extraction (`export` / `template`):** Generates a 16-column English Markdown skeleton with candidate citations and `Not stated in the paper` defaults.
-- **Mechanical verification (`verify`):** Deterministically audits draft Markdown files before delivery and exits non-zero on violations.
-- **Configurable ranking (`ranking.py` / `pra.py rank`):** Scores all papers in a database against any user-defined JSON profile with evidence citations, access-level caps, and conflict tracking.
-- **Figure and table extraction (`figures.py` / `pra.py figures`):** Extracts figures and renders table regions directly from source PDFs with a `manifest.json` provenance record.
+### Showcase Benchmark
 
-## Fail-Closed Contract (Not a Zero-Hallucination Guarantee)
-
-An absolute mathematical zero-hallucination guarantee for an LLM is impossible. This repository instead enforces a **fail-closed** contract: every factual claim and numeric value must either be mechanically traceable to a stored source chunk and page range, or be explicitly refused as `Not stated in the paper`.
-
-- **Stage 1 (Mechanical — `pra.py verify`):** Detects uncited claims, nonexistent chunk IDs, out-of-range page references, invented or altered numbers, intra-chunk train/validation/test split swaps, metric label swaps (`MAE`/`RMSE`/`MSE`/`R2`/`MAPE`/`max error`), explicit unit mismatches (`C`/`K`/`F`/`%`), and numbers sourced solely from recognizable prompt-injection spans.
-- **Stage 2 (Semantic / Human-or-Agent Review):** Remains mandatory. Automated verification cannot catch every subtle paraphrase, synonym-level misinterpretation, negation inversion, or misattribution of a cited prior work as the paper's own result.
-
-No paywall bypass, no credentials, and no external embedding APIs are used. Every delivered report should include verification output, recorded `access_level` (`full`, `abstract`, or `metadata`), DOI verification status, agent embedding provenance, and retrieval mode.
-
-## Installation
-
-### As an agent skill (one command)
-
-With Node.js 18 or newer, install the skill straight from GitHub:
+- **Low-data CFD surrogate deck:** [`examples/showcase/index.html`](examples/showcase/index.html) (built from [`examples/showcase/data.json`](examples/showcase/data.json) via [`examples/showcase/build_deck.py`](examples/showcase/build_deck.py) following [`vendor/demolab/skills/research-visuals/SKILL.md`](vendor/demolab/skills/research-visuals/SKILL.md)). Uses a pure `#FFFFFF` subtractive canvas (replacing the earlier dark neon deck), compares Chen 2023, Manaserh 2022, Tang 2025, Wang 2023, Dogan 2022, and contrast Jin 2023 with verified values only, aligned linear run-budget SVG bars, a log-scale runs-vs-error SVG scatter plot, a native HTML comparison table, and all six DOIs. Rendered slide screenshots and contact sheet live in `examples/showcase/screenshots/`.
 
 ```bash
-npx github:Artyomza312/paper-research-skill
+# Rebuild the subtractive showcase deck following vendor/demolab research-visuals
+.venv/bin/python examples/showcase/build_deck.py \
+  --illustration examples/showcase/assets/rack-airflow-cutaway.png \
+  --out examples/showcase/index.html
+
+# Generate a standalone SVG bar chart from verified JSON data
+.venv/bin/python visuals.py --input bars.json --out chart.svg --title "Comparison" --theme light
+
+# Build a fail-closed HTML deck directly from a JSON spec via slides.py
+.venv/bin/python slides.py --spec examples/showcase/data.json --out /tmp/spec-deck.html
 ```
 
-This copies `SKILL.md` and the CLI files into `~/.agents/skills/paper-research-skill/`.
-Re-running the command refreshes the installation in place. Other locations:
+---
 
-```bash
-npx github:Artyomza312/paper-research-skill --target claude   # ~/.claude/skills/paper-research-skill
-npx github:Artyomza312/paper-research-skill --target codex    # $CODEX_HOME/skills/paper-research-skill
-npx github:Artyomza312/paper-research-skill --target gemini   # ~/.gemini/skills/paper-research-skill
-npx github:Artyomza312/paper-research-skill --dir ./my-skills/paper-research-skill
-npx github:Artyomza312/paper-research-skill --help
-```
+## `paper-research` CLI (`pra.py`)
 
-The installer only places the skill files. The skill CLI itself needs
-Python 3.12+ with `pymupdf` and `numpy`; installing the optional `sqlite-vec`
-package enables the real vector index (see below).
+A local, provenance-tracked academic paper research CLI (`pra.py`). On paper arrival, **the agent itself reads and embeds every chunk** into a local SQLite vector store (`agent_embeddings`) with full provenance, and only then serves search, grounded answers, 16-column English Markdown extraction templates, and mechanical anti-hallucination verification.
 
-### From source (development)
+> **Fail-Closed Design (NOT a Zero-Hallucination Guarantee):** An absolute mathematical zero-hallucination guarantee for an LLM is impossible. This tool instead enforces a **fail-closed** contract: every numeric claim and factual sentence must either be mechanically traceable to a stored source chunk and page range, or be explicitly refused as `Not stated in the paper`. Stage 1 mechanical verification (`pra.py verify`) catches uncited claims, nonexistent chunk IDs, page mismatches, invented numbers, intra-chunk split/metric label swaps, unit mismatches (`C`/`K`/`F`/`%`), and numbers sourced solely from prompt-injection spans — it cannot catch every subtle semantic distortion or synonym-level misinterpretation, so Stage 2 human/agent review remains mandatory. No paywall bypass, no credentials, no external embedding APIs. Every report should include verification output, access level, DOI verification status, agent embedding provenance, and retrieval mode.
 
-Python 3.12 or newer is required. Create a virtual environment and install the package with optional test and benchmark dependencies:
+## Owner Embedding Rule (Honest Status)
 
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -e ".[test,vector]"
-```
-
-Required runtime dependencies: `pymupdf`, `numpy`.  
-Optional `vector` extra: `sqlite-vec` (recommended real vector index; without it, search falls back automatically to brute-force cosine). Optional `test` extra: `pytest`, `psutil` (for running the test suite and `adversarial/scale_bench.py`).
-
-## Quick Start
-
-```bash
-# 1. Ingest a local PDF or text file (defaults to --embedder none; awaits agent embedding)
-python pra.py ingest \
-  --db papers.db \
-  --source paper.pdf \
-  --title "Exact Paper Title" \
-  --doi "10.1234/example" \
-  --access-level full \
-  --doi-verified
-
-# 2. Export stored chunks for agent-performed semantic embedding
-python pra.py embed-export \
-  --db papers.db \
-  --paper "10.1234/example" \
-  --out chunks.jsonl
-
-# 3. After the agent reads every chunk and writes embedded.jsonl, validate and import atomically
-python pra.py embed-import \
-  --db papers.db \
-  --paper "10.1234/example" \
-  --file embedded.jsonl
-
-# 4. List ingested papers and embedding coverage
-python pra.py list --db papers.db
-
-# 5. Search using agent concept vectors fused with BM25
-python pra.py search \
-  --db papers.db \
-  --paper "10.1234/example" \
-  --query "validation RMSE test error" \
-  --mode agent \
-  --top-k 5
-
-# 6. Ask a grounded question (returns "Not stated in the paper" if unsupported)
-python pra.py answer \
-  --db papers.db \
-  --paper "10.1234/example" \
-  --question "What is the held-out test RMSE?"
-
-# 7. Export the 16-column English Markdown extraction template (alias: template)
-python pra.py export \
-  --db papers.db \
-  --paper "10.1234/example" \
-  --out extraction.md
-
-# 8. Mechanically verify the draft (exits 0 on PASS, 1 on FAIL)
-python pra.py verify \
-  --db papers.db \
-  --paper "10.1234/example" \
-  --draft extraction.md
-
-# 9. Extract figures and table regions from the paper PDF
-python pra.py figures \
-  --paper "10.1234/example" \
-  --db papers.db \
-  --out figures/example/
-
-# 10. Rank papers in the database against a JSON profile
-python pra.py rank \
-  --db papers.db \
-  --profile examples/profiles/datacenter-cooling.json \
-  --out-csv ranking-out.csv \
-  --out-json ranking-out.json
-```
-
-## Agent Embedding Rule
-
-- **Required embedder:** The reading agent itself must read every chunk during ingestion and produce per-chunk `summary`, `tags`, `entities`, and 60-dimension `concept_scores` in `[0, 1]` aligned to `cfd-datacenter-surrogate-v1`. Records are validated strictly (exact 1:1 chunk coverage, no missing/duplicate/unknown IDs, valid score range) and stored atomically in SQLite table `agent_embeddings` with provenance (`embedder`, `model`, `embedded_at`, `vocab_name`).
-- **Deprecated optional fallback:** `fastembed` (`BAAI/bge-small-en-v1.5`, 384-dim dense vectors) remains in the codebase solely as an explicitly requested legacy fallback (`--embedder fastembed` / `--mode vector`). It is never the default and is never used silently by `search` or `hybrid` mode.
-- **Lexical baseline:** `--embedder hashing` computes signed BLAKE2b feature hashes (512 dims) and is explicitly labelled `hashing-baseline` (not semantic).
+- **Active embedder (mandatory):** **Antigravity agent** (currently **Gemini Helium medium**) producing per-chunk `summary`, `tags`, `entities`, and 60-dimension concept scores aligned to `cfd-datacenter-surrogate-v1` (scores in `[0, 1]`), stored with provenance (`embedder`, `model`, `embedded_at`, `vocab_name`) in SQLite table `agent_embeddings`.
+- **Deprecated optional fallback (NOT approved as final):** `fastembed` (`BAAI/bge-small-en-v1.5`, 384-dim dense vectors) remains in the codebase solely as a deprecated, explicitly requested fallback (`--embedder fastembed` / `--mode vector`). It is **no longer the default** and is **never silently used** by `search` or `hybrid` mode.
+- **Last-resort lexical baseline:** `--embedder hashing` uses signed BLAKE2b feature hashing (512 dims) and is explicitly labelled `hashing-baseline` (NOT semantic).
 
 ### Concept Vocabulary (`cfd-datacenter-surrogate-v1`, 60 dimensions)
 
@@ -146,112 +52,197 @@ python pra.py rank \
 - **Validation, Error & Experiment (6):** `experimental_validation`, `error_metrics`, `validation_comparison`, `error_analysis_bias`, `data_preprocessing`, `baseline_comparison`
 - **Paper Context & Limitations (6):** `literature_review`, `problem_motivation`, `assumptions_simplifications`, `limitations_future_work`, `conclusions_findings`, `references_metadata`
 
-## Ranking Profiles
+## Installation
 
-`ranking.py` (`pra.py rank`) evaluates **all stored chunks** for every paper (not just abstracts), skips `References`/`Acknowledgments`/`Funding` boilerplate, strips lines matching `pra.INJECTION_LINE_RE`, prefers full-text body chunks over contradictory abstracts (logging every conflict), and attaches `[Cxxxx p.N]` citations and agent-embedding provenance to each subscore. It uses no external APIs and no local ML fallback models.
-
-Key safeguards:
-
-- **Access-level caps & uncertainty bands:** `abstract`-only papers are capped at `70.0` (`uncertainty="medium"`) and `metadata`-only papers at `45.0` (`uncertainty="high"`). Unstated fields are marked `Not stated in the paper` with conservative default scores.
-- **Total run/sample counting:** Counts total executions (including `HF + LF` pairs, `train + test` splits, runs per level, factorial products, and spelled-out counts such as `"sixty CFD simulations"`) while ignoring percentage-reduction savings, mesh cell counts, and article IDs.
-- **Domain-distance scaling:** Applies a configurable off-domain multiplier proportional to `weights.domain` so distant-domain papers do not outrank in-domain papers under default weights while still honoring custom user overrides.
-- **Output mismatch and missing-method caps:** Penalizes mixed or mismatched output types relative to `output.preferred` (`scalar`, `vector`, `field`, or `any`) and caps the missing-method penalty for strong in-domain, low-budget, validated baselines.
-
-### Examples
-
-**Data center cooling** (`examples/profiles/datacenter-cooling.json`):
+Python 3.12+ is recommended. Create a local virtual environment and install dependencies from official PyPI:
 
 ```bash
-python pra.py rank \
-  --db papers.db \
-  --profile examples/profiles/datacenter-cooling.json \
-  --out-csv ranking-out.csv \
-  --out-json ranking-out.json
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install pypdf pymupdf numpy pytest
+# Optional real vector index (recommended; automatic brute-force cosine fallback if omitted):
+.venv/bin/pip install sqlite-vec
+# Optional deprecated fallback only: fastembed
 ```
 
-**Biology / gene expression** (`examples/profiles/biology-gene-expression.json`):
+## Quick Start & Usage
 
 ```bash
-python pra.py rank \
+# 1. Ingest a local PDF or text file (default --embedder none; awaits agent embedding)
+.venv/bin/python pra.py ingest \
+  --db papers.db \
+  --source paper.pdf \
+  --title "Exact Paper Title" \
+  --doi "10.1234/example" \
+  --access-level full \
+  --doi-verified
+
+# 2. Export chunks for agent-performed semantic embedding
+.venv/bin/python pra.py embed-export \
+  --db papers.db \
+  --paper "10.1234/example" \
+  --out chunks.jsonl
+
+# 3. (Agent reads every chunk and writes embedded.jsonl with summary, tags, entities,
+#     concept_scores, embedder="antigravity-agent", model="gemini-helium-medium")
+#     Validate and import atomically into SQLite:
+.venv/bin/python pra.py embed-import \
+  --db papers.db \
+  --paper "10.1234/example" \
+  --file embedded.jsonl
+
+# 4. List ingested papers (shows agent embedding coverage)
+.venv/bin/python pra.py list --db papers.db
+
+# 5. Search in agent mode (BM25 + cosine over agent concept vectors)
+.venv/bin/python pra.py search \
+  --db papers.db \
+  --paper "10.1234/example" \
+  --query "validation RMSE test error" \
+  --mode agent \
+  --top-k 5
+
+# 6. Export the 16-column English Markdown extraction template (alias: template)
+.venv/bin/python pra.py export \
+  --db papers.db \
+  --paper "10.1234/example" \
+  --out extraction.md
+
+# 7. Mechanically verify a draft Markdown file (exits nonzero on violations)
+.venv/bin/python pra.py verify \
+  --db papers.db \
+  --paper "10.1234/example" \
+  --draft extraction.md
+
+# 8. Extract figures & table captions from the paper PDF (mandatory before readable Doc output)
+#    Figures are extracted ONLY from the paper PDF (never generated); manifest.json is provenance.
+.venv/bin/python pra.py figures \
+  --paper "10.1234/example" \
+  --db papers.db \
+  --out figures/example/
+
+# 9. Rank papers against ANY configurable target profile JSON (domain-agnostic)
+.venv/bin/python pra.py rank \
+  --db papers.db \
+  --profile ranking/profiles/abby-datacenter.json \
+  --out-csv ranking/out.csv \
+  --out-json ranking/out.json
+
+# 10. (Optional) Build/sync sqlite-vec vec0 vector indexes for an existing DB
+#     Idempotent and safe to re-run; original embedding tables stay untouched as source of truth.
+.venv/bin/python pra.py migrate-vectors --db papers.db
+```
+
+## Generic Paper Ranking (`ranking.py` / `pra.py rank`)
+
+`ranking.py` turns paper ranking into a reusable, domain-agnostic CLI capability powered by user-defined JSON profiles. It reads **all stored chunks** for every paper (not just the abstract), excludes `References`/`Acknowledgments`/`Funding` boilerplate, prefers full-text body chunks over abstract claims whenever they contradict (logging every conflict), strips lines matching `pra.INJECTION_LINE_RE`, and attaches `[Cxxxx p.N]` citations and agent-embedding provenance to every result. It uses **no external APIs and no local ML fallback models**.
+
+### Key Safeguards & Rubric Fixes
+
+- **Access-level caps & uncertainty flags:** `abstract`-only papers are capped at `70.0` (`uncertainty="medium"`) and `metadata`-only papers at `45.0` (`uncertainty="high"`). Unstated fields are marked `Not stated in the paper` with conservative scores rather than guessed.
+- **Total actual run/sample budget:** Counts total executions (including `HF + LF` pairs, `train + test` splits, `N runs per level`, factorial products, and number-word counts such as `"sixty CFD simulations"`) while ignoring `% reduction` savings, mesh cell counts, and journal article IDs.
+- **Domain-distance scaling:** Applies a configurable off-domain multiplier proportional to `weights.domain` so distant-domain papers with strong methods do not outrank in-domain papers (while allowing custom user weights to override cleanly).
+- **Output mismatch caps:** Penalizes mixed or mismatched outputs relative to `output.preferred` (`scalar`, `vector`, `field`, or `any`).
+- **Missing-method penalty cap:** In-domain, low-budget, validated papers without a preferred ML method (e.g., physics/experimental baselines) have their method penalty capped (`method_penalty_cap`) so they are not buried below distant-domain papers.
+
+### Profile Examples
+
+- **Data center cooling (`ranking/profiles/abby-datacenter.json`):**
+
+```bash
+.venv/bin/python pra.py rank \
+  --db pilot/pilot.db \
+  --profile ranking/profiles/abby-datacenter.json \
+  --out-csv ranking/ranking-60-v2.csv \
+  --out-json ranking/ranking-60-v2.json
+```
+
+- **Biology / gene expression (`ranking/profiles/biology-gene-expression.json`):**
+
+```bash
+.venv/bin/python pra.py rank \
   --db bio_papers.db \
-  --profile examples/profiles/biology-gene-expression.json \
+  --profile ranking/profiles/biology-gene-expression.json \
   --out-csv bio_ranking.csv \
   --out-json bio_ranking.json
 ```
 
-**CLI weight overrides** (without editing the profile JSON):
+- **Custom weight override (without editing the JSON):**
 
 ```bash
-python pra.py rank \
+.venv/bin/python pra.py rank \
   --db papers.db \
-  --profile examples/profiles/datacenter-cooling.json \
-  --weight domain=10 \
-  --weight method=60 \
+  --profile ranking/profiles/abby-datacenter.json \
+  --weight domain=10 --weight method=60 \
   --top-k 10
 ```
 
-## Figure Extraction
+## Figure Extraction (`figures.py`)
 
-`figures.py` (`pra.py figures`) extracts figures and renders tables directly from the source PDF without generating or synthesizing images:
+Before assembling readable per-paper output (such as a Google Doc), run `pra.py figures` to extract figures directly from the paper PDF:
 
-- **Source & caching:** Reuses `pra.py` public URL safety checks (50 MB cap, 30 s timeout, private/loopback IP blocking) and caches PDFs at `<db_dir>/pdfs/<paper_id>.pdf` (override with `--pdf-dir`).
-- **One image per captioned figure:** Renders column-aware 300 DPI regions (`source: "rendered_region"`, `rendered_region: true`) for vector and composite multi-image figures, excluding caption text, body prose above, and repeated headers. Keeps a native embedded PNG only when a single kept image matches the caption, spans at least 60% of column width, and shares the region with no other kept image.
-- **Caption trimming & table rendering:** Trims captions using line/font metadata before following body prose (with a character/sentence-boundary guard) and renders each `Table N` region as `table-<n>-p<page>.png` at 300 DPI via PyMuPDF `find_tables()` with a text-cluster fallback (`confidence`: `high`/`low`).
-- **Junk filtering & provenance:** Filters images smaller than `150x150 px`, tiny rendered areas, identical images repeated across pages, banner/header strips (aspect ratio > 4), sub-images of captioned figures, and unmatched images on captioned pages. Every kept figure, embedded alternative, fallback flag, table, and rejection reason is recorded in `manifest.json`.
+- **Source & caching:** Reuses `pra.py` public URL safety checks (50 MB cap, 30 s timeout, SSRF blocking) and caches PDFs at `<db_dir>/pdfs/<paper_id>.pdf` (e.g. `pilot/pdfs/<paper_id>.pdf`).
+- **One image per captioned figure:** Renders column-aware 300 DPI regions (`source: "rendered_region"`, `rendered_region: true`) for vector and composite multi-image figures, excluding caption text, body prose above, and repeated page headers. Keeps a native embedded PNG only when exactly one kept image matches the caption, spans ≥60% of column width, and shares the region with no other kept image. Logs `embedded_alternatives` and `region_fallback` in `manifest.json`.
+- **Caption trimming & table rendering:** Uses line/font metadata to trim captions cleanly before following body prose (plus a 400-char sentence-boundary guard). Also renders each `Table N` region as `table-<n>-p<page>.png` at 300 DPI via PyMuPDF `find_tables()` with a text-cluster fallback (`confidence`: `high`/`low`).
+- **Junk filtering:** Filters images `<150×150 px`, tiny rendered areas, identical images repeated across pages (logos/headers), banner/header strips (aspect >4), sub-images of captioned figures, and unmatched images (unless the page has no caption and the image is large); all rejections are logged in `manifest.json` with reasons.
 
-## Limitations
+## Limitations (Honest Summary)
 
-- **No zero-hallucination guarantee:** Stage 1 `verify` is deterministic and fail-closed, not a semantic theorem prover. Subtle paraphrases, negation flips, or misattributed prior-work citations require Stage 2 human/agent review.
-- **Label-swap and unit heuristics:** `verify` detects clear intra-chunk split swaps (`train` vs `test`/`validation`), metric label swaps, and explicit unit mismatches (`C`/`K`/`F`/`%`), but cannot parse arbitrary multi-sentence tables or implicit unit conversions.
-- **Prompt-injection guard:** Recognizable injection lines matching `INJECTION_LINE_RE` are filtered and flagged, but novel or paraphrased adversarial instructions still require treating all paper text strictly as untrusted data.
-- **Lexical retrieval overlap threshold:** `answer_question()` requires `overlap >= 0.6` on content tokens to suppress disclaimer false positives; synonym-heavy queries without agent embeddings may conservatively return `Not stated in the paper`.
-- **Vector index is optional:** With `sqlite-vec` installed and indexes migrated (`pra.py migrate-vectors`), vector search uses `vec0` KNN; without it, search falls back to brute-force cosine, which is slower at large scale. BM25 lexical fusion still scans chunks in memory rather than using an SQLite FTS5 inverted index, and the vector index increases database size.
-- **Fixed concept vocabulary:** The 60-dimension concept taxonomy captures broad domain topics transparently but cannot distinguish rare proper nouns or narrow sub-topics outside the vocabulary; BM25 fusion compensates for exact terms and numbers.
-- **No OCR & encrypted PDFs:** Scanned/image-only PDFs are not OCR-processed, and encrypted PDFs are refused cleanly.
-- **Attestation boundaries:** `access_level="abstract"` relies on ingest hygiene (ingesting only the abstract), and `--doi-verified` is an explicit attestation flag that should only be set after independent verification against Crossref, OpenAlex, or the publisher.
-
-## Tests & Scale Benchmark
-
-All tests use synthetic fixtures with known ground truth and require no network access, external APIs, or local ML embedding models.
-
-```bash
-# Run the full test suite
-pytest -q
-
-# Run by suite
-pytest tests/ -v
-pytest adversarial/test_adversarial.py -v
-pytest adversarial/test_adversarial_phase2.py -v
-pytest adversarial/test_ranking.py -v
-
-# Reproducible synthetic scale benchmark (bm25-only, no local ML model)
-python adversarial/scale_bench.py --papers 1000 --queries 25
-
-# Vector index benchmark (50,000 synthetic chunks: sqlite-vec vec0 vs brute-force cosine)
-python benchmarks/vector_bench.py --chunks 50000 --queries 20 --bf-queries 5 --top-k 10 --out benchmarks/vector_bench_results.json
-```
-
-Measured on 50,000 synthetic chunks (`benchmarks/vector_bench_results.json`, `recall@10 = 1.0`): 60-dim `sqlite-vec` KNN averaged 20.74 ms vs 1,967.59 ms brute-force cosine (94.87x mean speedup); 384-dim averaged 61.93 ms vs 3,950.47 ms (63.79x).
-
-## Multi-tool suite (v0.3.0)
-
-One install provides three cooperating agent skills; see [`skills/ROUTING.md`](skills/ROUTING.md) for routing:
-
-- **paper-research** (`skills/paper-research/SKILL.md`) — store, embed, search, extract, rank, and verify papers.
-- **paper-visuals** (`skills/paper-visuals/SKILL.md`, `visuals.py`) — exact HTML/SVG charts and native tables from verified evidence; Nano Banana only for non-numeric illustration, transparent cutouts, and maps. Inspired by `research-visuals` in [google-gemini/demolab](https://github.com/google-gemini/demolab) (Apache-2.0); no text or code copied verbatim, see `NOTICE`.
-- **paper-slides** (`skills/paper-slides/SKILL.md`, `slides.py`) — fail-closed HTML slide decks from stored papers; every numeric claim must carry a source.
-
-### Showcase benchmark
-
-[`examples/showcase/index.html`](examples/showcase/index.html) is a 12-slide deck built by this tool from [`examples/showcase/data.json`](examples/showcase/data.json): the low-data CFD surrogate idea and five papers (Chen 2023, Manaserh 2022, Tang 2025, Wang 2023, Dogan 2022) with the Jin 2023 contrast, verified values only, inline SVG charts, and all six DOIs.
+- **No zero-hallucination guarantee:** Stage 1 `verify` is deterministic and fail-closed, not a semantic theorem prover. Subtle paraphrases, negation inversion in free-form prose, or citing a paper's own prior-work citation as its own result require Stage 2 human/agent review.
+- **Intra-chunk label-swap & unit heuristics:** `verify` catches clear conflicting split labels (`train` vs `test`/`validation`), metric labels (`MAE`/`RMSE`/`MSE`/`R2`/`MAPE`/`max error`), and explicit unit mismatches (`C`/`K`/`F`/`%`) inside the same chunk, but cannot parse arbitrary multi-sentence tables or implicit unit conversions.
+- **Prompt-injection guard:** `verify` rejects numbers appearing *only* inside lines/sentences matching recognizable prompt-injection patterns (`INJECTION_LINE_RE`), and `answer` sets `injection_detected: true`. Novel or paraphrased adversarial instructions still require treating all paper text strictly as untrusted data.
+- **Lexical retrieval & overlap threshold:** `answer_question()` requires `overlap >= 0.6` on content tokens to prevent disclaimer false positives. Synonym-heavy queries without agent embeddings may conservatively return `Not stated in the paper`.
+- **Vector index (`sqlite-vec`) & automatic fallback:** When the optional `sqlite-vec` extension is installed and indexes are up to date (via `embed-import` or `pra.py migrate-vectors`), vector search uses `vec0` virtual tables (`agent_vec_index` for 60-dim agent concept vectors and `vec_embeddings_<dim>` for legacy dense/hashing vectors) with cosine distance and `paper_id` stored as a metadata column (avoiding per-paper `PARTITION KEY` chunk bloat). Original `agent_embeddings` and `embeddings` tables remain the untouched source of truth. When `sqlite-vec` is unavailable or an index is stale/unmigrated, `search` automatically and safely falls back to in-Python brute-force cosine similarity (`vector_backend="brute-force-cosine"`).
+  - *Measured 50k-chunk benchmark (`benchmarks/vector_bench_results.json`, `recall@10 = 1.0`):*
+    - **60-dim (`agent_vec_index`):** `sqlite-vec` KNN averaged **20.74 ms** (median **20.65 ms**) vs brute-force cosine **1,967.59 ms** (median **1,909.39 ms**) — **94.87× mean / 92.46× median speedup** (**89.31× mean / 87.03× median** with chunk hydration). Migration: **2.05 s**; DB size: **25.80 MB → 54.71 MB**.
+    - **384-dim (`vec_embeddings_384`):** `sqlite-vec` KNN averaged **61.93 ms** (median **61.28 ms**) vs brute-force cosine **3,950.47 ms** (median **3,883.77 ms**) — **63.79× mean / 63.38× median speedup** (**63.99× mean / 62.70× median** with chunk hydration). Migration: **3.78 s**; DB size: **104.12 MB → 256.39 MB**.
+- **Linear BM25 scan:** Keyword/BM25 scoring still performs an in-Python scan over stored chunks (no SQLite FTS5 inverted index yet). At 1,000 papers (1,000 chunks, bm25-only), global search averaged ~422 ms; per-paper `answer` averaged ~6.7 ms.
+- **Note on `agent` / `hybrid` fusion:** In `mode="agent"` and `mode="hybrid"`, `sqlite-vec` accelerates vector scoring while BM25 lexical fusion still loads chunks for exact term/number scoring. In `mode="vector"`, `sqlite-vec` performs DB-side KNN and hydrates only the top-`k` chunks.
+- **Fixed 60-dim concept taxonomy:** Agent concept vectors capture domain topics transparently, but cannot distinguish rare proper nouns or sub-topic synonyms outside the 60 concepts; BM25 lexical fusion mitigates this for exact terms and numbers.
+- **Ingest cost:** Because the agent reads every chunk during ingest, embedding a 60–100 chunk paper takes more agent turns than running a tiny local ONNX model.
+- **Other limits:** No OCR for scanned/image-only PDFs; encrypted PDFs are refused cleanly; heuristic section heading detection; `access_level="abstract"` depends on ingest hygiene (only ingesting the abstract); `--doi-verified` is an attestation flag.
 
 ## Roadmap
 
-- **Phase 1 — Storage & Easy Access (completing now, v0.2.0):** Store papers locally in SQLite with chunk/page provenance, agent-performed concept embeddings, figure extraction, generic ranking, and an optional real `sqlite-vec` (`vec0`) vector database index with automatic brute-force cosine fallback and idempotent migration.
+- **Phase 1 — Storage & Easy Access (completed in v0.2.0):** Store papers locally in SQLite with chunk/page provenance, agent-performed concept embeddings, figure extraction, generic ranking, and an optional real `sqlite-vec` (`vec0`) vector database index with automatic brute-force cosine fallback and idempotent migration.
+- **v0.3.0 — Multi-Tool Suite (`paper-research`, `paper-visuals`, `paper-slides`):** Modular routing, offline-first SVG chart generation (`visuals.py`), fail-closed self-contained HTML presentations (`slides.py`), and the low-data CFD showcase benchmark (`examples/showcase/`).
 - **Phase 2 — Validation Using Stored Papers:** Cross-paper and claim-level validation grounded in the stored corpus and provenance.
 - **Phase 3 — Memory:** Learn from researcher habits and preferences, building persistent memory and reusable skills over time.
 - **Phase 4 — Writing Assistance:** Evolve into an all-in-one local research and paper-writing tool grounded in verified citations.
 
-## License
+## Running Tests & Benchmark
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details.
+All tests use synthetic fixtures with known ground truth and require no network access or external API keys.
+
+```bash
+# Run full suite (unit + vector index + figure extraction + phase 1 & phase 2 adversarial tests)
+.venv/bin/python -m pytest -v
+
+# By tier / file
+.venv/bin/python -m pytest tests/ -v
+.venv/bin/python -m pytest tests/test_vector_index.py -v
+.venv/bin/python -m pytest adversarial/test_adversarial.py -v
+.venv/bin/python -m pytest adversarial/test_adversarial_phase2.py -v
+.venv/bin/python -m pytest adversarial/test_ranking.py -v
+
+# Vector index benchmark (50,000 synthetic chunks: sqlite-vec vec0 vs brute-force cosine)
+.venv/bin/python benchmarks/vector_bench.py --chunks 50000 --queries 20 --bf-queries 5 --top-k 10 --out benchmarks/vector_bench_results.json
+
+# Reproducible scale benchmark (synthetic papers, bm25-only, no local ML model)
+.venv/bin/python adversarial/scale_bench.py --papers 1000 --queries 25
+```
+
+### Dependencies
+
+- **Required:** Python 3.12+, `pymupdf` (or `pypdf`), `numpy` (optional for vector packing, installed by default)
+- **Optional (recommended) vector index:** `sqlite-vec` (`pip install sqlite-vec`) — enables `vec0` cosine vector index; core runs seamlessly without it via automatic brute-force cosine fallback
+- **Testing & benchmark only:** `pytest`, `psutil`
+- **Deprecated optional fallback (NOT approved as default):** `fastembed`
+
+No hidden services, cloud keys, or license is selected yet in this repository (see `adversarial/REPORT2.md` for open-source license options).
+
+## Attribution & Vendored Skills
+
+- **`vendor/demolab/`:** Unmodified vendored copy of [`google-gemini/demolab`](https://github.com/google-gemini/demolab) (commit `19edd061dae1c4d792928177b7b8a16f0de8e7b6`, `plugin.json` `1.3.0`), licensed under Apache-2.0 (`vendor/demolab/LICENSE`; no upstream `NOTICE` file). Kept strictly separate from our own code; see [`vendor/README.md`](vendor/README.md) and [`NOTICE`](NOTICE).
+- **`research-visualize` (`skills/research-visualize/SKILL.md`):** Delegates visual and slide design directly to `vendor/demolab/skills/research-visuals/SKILL.md` (Google Gemini, Apache-2.0).
+- **`paper-visuals` (`skills/paper-visuals/SKILL.md` and `visuals.py`):** Inspired by `research-visuals` in `google-gemini/demolab` (Apache-2.0). Original implementation; no text or code copied verbatim. See [`NOTICE`](NOTICE) for full details.

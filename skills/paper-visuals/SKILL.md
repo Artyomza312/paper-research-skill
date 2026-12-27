@@ -55,3 +55,13 @@ CLI usage:
 ```bash
 .venv/bin/python visuals.py --input bars.json --out chart.svg --title "Comparison" --theme light
 ```
+
+## Illustration routing
+- Exact data: HTML/SVG only. Tables: native. Illustrations/cutaways/maps: generated image with no numbers/text inside; overlay labels in HTML/SVG.
+- Compress illustrations (WebP, ~1280px) before embedding so decks stay portable.
+
+## Annotated editorial imagery (default)
+
+- Prefer several relevant, text-free editorial illustrations across a deck or report when they clarify the physical system, rather than a single decorative hero image.
+- Explain each image directly on the image with HTML labels and quiet leader lines (for example cold aisle, perforated tiles, cooling fans, temperature sensors). Labels are HTML/SVG overlays, never baked into generated pixels.
+- Keep the light subtractive surface: white ground, restrained ink and accent, generous white space, no neon, gradients, holograms, or decorative card chrome.

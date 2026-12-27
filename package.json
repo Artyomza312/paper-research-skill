@@ -6,7 +6,7 @@
   "bugs": {
     "url": "https://github.com/Artyomza312/paper-research-skill/issues"
   },
-  "description": "One-command installer for the paper-research skill suite: paper-research, paper-visuals, and paper-slides. Fail-closed, provenance-tracked academic paper research.",
+  "description": "One-command installer for the paper-research skill suite: paper-research, paper-visuals, paper-slides, and research-visualize (vendored google-gemini/demolab). Fail-closed, provenance-tracked academic paper research.",
   "engines": {
     "node": ">=18"
   },
@@ -21,6 +21,7 @@
     "NOTICE",
     "README.md",
     "skills/",
+    "vendor/",
     "visuals.py",
     "slides.py"
   ],
@@ -40,5 +41,5 @@
     "type": "git",
     "url": "git+https://github.com/Artyomza312/paper-research-skill.git"
   },
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

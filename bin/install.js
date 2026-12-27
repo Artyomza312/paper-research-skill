@@ -17,11 +17,12 @@ const PAYLOAD = [
   "visuals.py",
   "slides.py",
   "examples",
+  "vendor",
   "LICENSE",
   "NOTICE",
   "README.md",
 ];
-const SUB_SKILLS = ["paper-research", "paper-visuals", "paper-slides"];
+const SUB_SKILLS = ["paper-research", "paper-visuals", "paper-slides", "research-visualize"];
 
 const TARGETS = {
   agents: () => path.join(os.homedir(), ".agents", "skills", SKILL_NAME),
