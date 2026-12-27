@@ -62,6 +62,24 @@ Discover, deduplicate, download, verify, and manifest academic papers using **`s
 
 ---
 
+## Broad Coverage / Adversarial Search
+
+For thorough topic coverage (user gives a topic, wants many papers):
+
+- Decompose the topic into many angles (methods, synonyms, sub-problems,
+  variants) and run a search per angle into the same `--db`; do not stop
+  at the first query's results.
+- arXiv: short 2-3 word queries (long queries kill arXiv recall).
+  OpenAlex/Crossref: longer specific queries.
+- Deduplicate across runs by DOI, arXiv ID (including `10.48550/arxiv.*`
+  DOI forms), and normalized title; report how many duplicates merged.
+- Screen strictly against the topic; adjacent-field and review/survey
+  papers are separate lists, never counted as relevant.
+- Download/verify/store all relevant OA full texts; finish with a
+  reconciled coverage report: relevant = stored full texts + abstract-only
+  + metadata/paywalled-only + failed + quarantined, plus an adversarial
+  audit (rejected items, rate-limited sources, missing keys, thin angles).
+
 ## Search / Download / Bridge Workflow
 
 Substitute `.venv/bin/python` if your project uses a virtual environment.

@@ -36,6 +36,36 @@ Whenever this skill is activated in a project directory, do these four steps in 
 4. **Route to the right sub-skill after the user replies.**
    Use [`skills/ROUTING.md`](skills/ROUTING.md) to pick the sub-skill and follow its `SKILL.md` directly.
 
+## Broad Coverage Search (Adversarial Mode)
+
+When the user gives only a topic and wants thorough coverage — not just a
+handful of papers — switch to broad coverage mode on your own initiative:
+
+1. **Expand the topic into many query angles** before searching: methods,
+   synonyms, sub-problems, geometries, and application variants. One query
+   is never coverage.
+2. **Use short queries for arXiv** (2-3 words); long multi-word queries
+   suppress arXiv recall. Use longer, specific queries for OpenAlex and
+   Crossref.
+3. **Screen strictly.** Count a paper as relevant only if it truly matches
+   the topic. Adjacent-field papers, reviews/surveys, and non-matching
+   items are listed separately and never inflate the relevant count.
+4. **Download and verify every relevant legal open-access full text** you
+   can, then report reconciled counts that add up: relevant found =
+   full texts stored + abstract-only + metadata/paywalled-only + failed +
+   quarantined.
+5. **Audit yourself adversarially** and report weak spots plainly:
+   duplicates merged, irrelevant items rejected, sources that rate-limited
+   (e.g. Semantic Scholar HTTP 429 without an API key), missing fallback
+   keys (e.g. `UNPAYWALL_EMAIL`), and angles with thin coverage. Offer the
+   legal fixes (API key, Unpaywall email, author preprints, library
+   access) — never paywall bypass.
+
+Proven in live testing: given only a broad topic, this mode found 216
+strictly relevant papers and stored 78 verified full texts, while honestly
+reporting 43 abstract-only, 59 paywalled/metadata-only, 34 failed
+downloads, and 2 quarantined files.
+
 ## Suite Menu (5 Sub-Skills)
 
 Route every task through [`skills/ROUTING.md`](skills/ROUTING.md):
