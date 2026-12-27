@@ -1,6 +1,62 @@
-# Paper Research Assistant (`paper-research-skill` v0.5.0)
+# Paper Research Assistant (`paper-research-skill`)
 
-A **five-skill agent research suite** for grounded academic research: open-access paper discovery and download, local provenance-tracked storage and verification, evidence-backed visualization, and fail-closed self-contained presentations. Entry point: [`SKILL.md`](SKILL.md) · Routing: [`skills/ROUTING.md`](skills/ROUTING.md).
+### Give your agent a researcher's soul.
+
+Most paper tools are search boxes. This skill turns your coding agent into a
+**research assistant**: it walks into your project, looks around, understands
+your topic and what is missing, and proactively proposes the next step in
+plain language — find papers, download and verify them, rank them against
+your profile, extract numbers you can defend, and build slides where every
+claim traces back to an exact page.
+
+![The research-assistant soul in a real live test](examples/readme/soul.png)
+
+> **Live test, topic only:** given nothing but a broad research topic, the
+> agent ran a multi-angle open-access search, found **216 strictly relevant
+> papers**, downloaded, verified and stored **78 full texts (1,776 pages)**,
+> and honestly reported the rest: 43 abstract-only, 59 paywalled, 34 failed
+> downloads, 2 quarantined fakes. No hallucinated counts — every number
+> reconciles.
+
+## The Soul: How It Greets You
+
+When the skill activates in a project directory, the agent does not dump
+commands. It:
+
+1. **Inspects your project read-only** — topic, existing papers, database,
+   visible gaps, likely goals.
+2. **Proposes tailored next actions in plain language** — search & download,
+   store & organize, rank, extract verified evidence, or present.
+3. **Asks one clear question**, then routes itself to the right sub-skill.
+
+And when you ask for thorough coverage, it switches to **broad coverage
+(adversarial) mode**: many query angles, short arXiv queries, strict
+relevance screening, verified downloads, reconciled counts, and a
+self-audit of its own weak spots.
+
+## Workflow
+
+![Workflow from topic to verified evidence](examples/readme/workflow.png)
+
+## Slides Built From Verified Evidence
+
+Every numeric claim in a deck carries its source, or the build fails closed.
+
+![Showcase slide deck](examples/readme/slides.gif)
+
+## Install
+
+```bash
+npx github:Artyomza312/paper-research-skill
+```
+
+Five skills install together: `paper-search`, `paper-research`,
+`research-visualize`, `paper-visuals`, `paper-slides` — plus vendored tools
+under `vendor/`. Works with Antigravity, Claude Code, Codex, Gemini and any
+agent that reads `SKILL.md` skills. English-first; Persian papers are
+supported too.
+
+---
 
 ## Multi-Tool Suite & Routing
 
