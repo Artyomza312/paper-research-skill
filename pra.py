@@ -54,7 +54,7 @@ except ImportError:  # pragma: no cover - optional fallback
 # Constants & regexes
 # ---------------------------------------------------------------------------
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 AGENT_VEC_INDEX_TABLE = "agent_vec_index"
 LEGACY_VEC_INDEX_PREFIX = "vec_embeddings_"
 VECTOR_BACKEND_SQLITE_VEC = "sqlite-vec"
