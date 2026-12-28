@@ -2,42 +2,83 @@
 
 All notable changes to `paper-research-skill` are documented in this file.
 
-## [0.5.0] - 2026-12-27
+## [0.6.0] - 2026-12-28
 
-Minor SemVer bump — Phase 2 adds OA-first academic paper search/download/bridge (`search_bridge.py`), four newly vendored reference/helper tools with optional Sci-Hub/Google Scholar isolation, the `paper-search` sub-skill, a plain-language research-assistant soul in root `SKILL.md`, updated `skills/ROUTING.md` and docs, and installer support for all five skills plus `search_bridge.py` and `vendor/`. No breaking changes to `pra.py`, `ranking.py`, `figures.py`, `visuals.py`, or `slides.py`.
+Minor SemVer bump — packaging and security cleanup for review: removes all
+bundled third-party repositories, removes the Node installer, removes all
+unofficial/gated scraper hooks and references, pins exact Python dependency
+versions, and adds a read-only optional companion tool detector.
 
 ### Added
-- Vendored four additional third-party repositories cleanly under `vendor/` (excluding `.git/` and caches; full commit SHAs, licenses, and static security audit in `vendor/README.md` and `NOTICE`):
-  - `vendor/paper-search-mcp/` (`openags/paper-search-mcp`, MIT) with Sci-Hub and Google Scholar isolated into `optional-scihub/` and `optional-scholar/`, gated off by default behind `PAPER_SEARCH_MCP_ENABLE_SCIHUB=1` / `PAPER_SEARCH_MCP_ENABLE_SCHOLAR=1`.
-  - `vendor/arxiv-mcp-server/` (`blazickjp/arxiv-mcp-server`, Apache-2.0, unmodified).
-  - `vendor/paper-lookup/` (`K-Dense-AI/scientific-agent-skills` `skills/paper-lookup/` only, MIT, unmodified).
-  - `vendor/paperdl/` (`CharlesPikachu/paperdl`, Apache-2.0) with empty upstream Sci-Hub stub isolated into `optional-scihub/`.
-- `search_bridge.py` (stdlib-first + PyMuPDF): OA-first search (`openalex`, `semantic_scholar`, `crossref`, `arxiv`; fallback-only `unpaywall`, `core`), deterministic ID deduplication with explicit metadata conflict flagging, resumable SQLite queue, per-source rate limiting with `Retry-After`/backoff, atomic `.part` -> rename staging, fail-closed PDF verification (magic, gate/CAPTCHA scan, PyMuPDF open, title/DOI match, SHA-256 dedup), provenance manifests with secret redaction, and strict access-level handoff to `pra.py`. Drives `vendor/paper-lookup/scripts/arxiv_atom.py` and `openalex_abstract.py` via subprocess JSON exchange when present (with built-in fallbacks).
-- `skills/paper-search/SKILL.md` documenting the full search/download/bridge workflow, OA-first rule, plain-language optional-Sci-Hub explanation (off by default), env-only keys/email, all 11 queue status labels and access levels, manifest fields, rate limits, bulk download etiquette, and what to tell the user at each stage.
-- Tests in `tests/test_search_bridge.py` (14 offline tests) and `tests/test_installer_and_docs.py` (end-to-end installer execution, reinstall safety, foreign-dir refusal, cache filtering, version and docs consistency).
+- `optional_tools.py` — read-only detector (`shutil.which`,
+  `importlib.util.find_spec`, and user-space path checks) reporting presence
+  and printing user-approved pinned install commands for optional external
+  companion tools (`paper-search-mcp`, `arxiv-mcp-server`, `paper-lookup`,
+  `paperdl`, `demolab`). Never installs or downloads anything automatically.
+- `OPTIONAL_TOOLS.md` documenting exact upstream repositories, pinned commit
+  SHAs/versions, licenses, security notes, and manual install commands.
+- Packaging and docs verification tests in `tests/test_installer_and_docs.py`.
+
+### Changed
+- `pyproject.toml` bumped to `0.6.0` with exact pinned versions:
+  `setuptools==80.9.0`, `pymupdf==1.26.7`, `numpy==2.3.5`,
+  `sqlite-vec==0.1.6` (`vector` extra), `pytest==8.4.2` and `psutil==7.1.0`
+  (`test` extra); added `optional_tools` to `py-modules`.
+- `pra.VERSION` bumped to `0.6.0`.
+- `search_bridge.py` now uses built-in pure-stdlib XML/JSON parsers only
+  (removed external helper subprocess paths) and fails closed with a generic
+  `ValueError` for any unknown or unsupported source.
+- `skills/research-visualize/SKILL.md` now falls back cleanly to built-in
+  `visuals.py` and `slides.py` by default, optionally delegating to a
+  user-installed `google-gemini/demolab` `research-visuals` skill when detected.
+- Updated `README.md` (git clone + `pip install` with pinned deps),
+  `SKILL.md`, `skills/ROUTING.md`, `skills/paper-search/SKILL.md`,
+  `skills/paper-slides/SKILL.md`, `NOTICE`, and showcase deck metadata note.
+- Updated `tests/test_research_visualize.py` and `tests/test_search_bridge.py`
+  to match the unbundled, fail-closed design without weakening verification.
+
+### Removed
+- Removed bundled third-party directories and their files completely.
+- Removed `bin/install.js` and `package.json`.
+- Removed optional gated scraper source definitions and environment flag hooks
+  from `search_bridge.py`.
+
+## [0.5.0] - 2026-12-27
+
+Minor SemVer bump — Phase 2 added OA-first academic paper search/download/bridge
+(`search_bridge.py`), the `paper-search` sub-skill, a plain-language
+research-assistant soul in root `SKILL.md`, and updated `skills/ROUTING.md` and
+docs. (Bundled third-party repos and the Node installer introduced in `0.5.0`
+were subsequently removed in `0.6.0`.)
+
+### Added
+- `search_bridge.py` (stdlib-first + PyMuPDF): OA-first search (`openalex`, `semantic_scholar`, `crossref`, `arxiv`; fallback-only `unpaywall`, `core`), deterministic ID deduplication with explicit metadata conflict flagging, resumable SQLite queue, per-source rate limiting with `Retry-After`/backoff, atomic `.part` -> rename staging, fail-closed PDF verification (magic, gate/CAPTCHA scan, PyMuPDF open, title/DOI match, SHA-256 dedup), provenance manifests with secret redaction, and strict access-level handoff to `pra.py`.
+- `skills/paper-search/SKILL.md` documenting the full search/download/bridge workflow, OA-first rule, env-only keys/email, all 11 queue status labels and access levels, manifest fields, rate limits, bulk download etiquette, and what to tell the user at each stage.
+- Tests in `tests/test_search_bridge.py` (14 offline tests) and `tests/test_installer_and_docs.py`.
 
 ### Changed
 - Rewrote root `SKILL.md` with a clear research-assistant soul: inspect project read-only, propose tailored plain-language next actions, ask one clear starting question, route via `skills/ROUTING.md`, and keep fail-closed rules prominent without dumping tool internals.
 - Updated `skills/ROUTING.md` with the `paper-search` route and a `Task -> Sub-Skill -> Entry Command` table covering all five skills.
-- Updated `bin/install.js`, `package.json`, and `pyproject.toml` to `0.5.0`: added `search_bridge.py` to `PAYLOAD`/`files`/`py-modules`, added `paper-search` to `SUB_SKILLS` (all five skills installed as siblings), and added a copy filter excluding `.git`, `__pycache__`, and cache/bytecode artifacts from installed trees while keeping reinstalls safe.
-- Updated `README.md` with a Phase 2 section (soul behavior, `search_bridge.py` overview, vendor table summary, optional-Sci-Hub note, install/usage examples) and updated `vendor/README.md` to reflect `search_bridge.py`'s `paper-lookup` integration and env-var gates.
+- Updated `pyproject.toml` to `0.5.0` and added `search_bridge.py` to `py-modules`.
+- Updated `README.md` with soul behavior, `search_bridge.py` overview, and usage examples.
 
 ## [0.4.0] - 2026-12-26
 
-Minor SemVer bump — adds a new backwards-compatible skill command (`research-visualize`), vendors an unmodified third-party skill library (`vendor/demolab/`, Apache-2.0) in a separate directory, and replaces the showcase benchmark deck (`examples/showcase/`) with a subtractive light editorial deck following `vendor/demolab/skills/research-visuals/SKILL.md`. No breaking changes to `pra.py`, `ranking.py`, `figures.py`, `visuals.py`, or `slides.py`.
+Minor SemVer bump — added a backwards-compatible skill command
+(`research-visualize`) and replaced the showcase benchmark deck
+(`examples/showcase/`) with a subtractive light editorial deck. No breaking
+changes to `pra.py`, `ranking.py`, `figures.py`, `visuals.py`, or `slides.py`.
 
 ### Added
-- Vendored `google-gemini/demolab` (commit `19edd061dae1c4d792928177b7b8a16f0de8e7b6`, `plugin.json` `1.3.0`, Apache-2.0) cleanly into `vendor/demolab/` (excluding `.git/`), preserving `vendor/demolab/LICENSE` (no upstream `NOTICE` file). Added `vendor/README.md` documenting source, license, attribution to Google Gemini, and strict separation policy.
-- New `research-visualize` command skill at `skills/research-visualize/SKILL.md`, explicitly invoking `vendor/demolab/skills/research-visuals/SKILL.md` so the agent gathers verified data from `paper-research` (SQLite) and delegates visual/slide craft directly to Google Gemini's skill rather than inventing its own design.
+- New `research-visualize` command skill at `skills/research-visualize/SKILL.md`, gathering verified data from `paper-research` (SQLite) and applying subtractive visual/slide craft rules. (The bundled copy of `google-gemini/demolab` was later replaced with optional user-installed detection in `0.6.0`.)
 - Reproducible showcase builder `examples/showcase/build_deck.py` reading verified records from `examples/showcase/data.json` and producing a subtractive pure `#FFFFFF` 12-slide HTML/SVG deck with native HTML comparison table, aligned linear run-budget SVG bars, log-scale runs-vs-error SVG scatter plot, Tang 2025 mean-vs-max dot range SVG, and all six DOIs.
-- Non-numeric, text-free isometric server-rack airflow illustration (`examples/showcase/assets/rack-airflow-cutaway.png`, base64-inlined into Slide 1) generated by the environment's built-in `image-generator` tool (Nano Banana). `GEMINI_API_KEY` was not configured, so `vendor/demolab/skills/research-visuals/scripts/nb3.py` was not used.
+- Non-numeric, text-free isometric server-rack airflow illustration (`examples/showcase/assets/rack-airflow-cutaway.png`, base64-inlined into Slide 1) generated by the environment's built-in `image-generator` tool (Nano Banana).
 - 2x headless Chrome screenshots for all 12 slides plus contact sheet in `examples/showcase/screenshots/`.
-- Tests in `tests/test_research_visualize.py` checking `vendor/demolab/` structure/license/no-`.git`, `research-visualize` exact delegation path and routing, and showcase deck provenance/subtractive invariants.
+- Tests in `tests/test_research_visualize.py`.
 
 ### Changed
-- Updated `skills/ROUTING.md`, root `SKILL.md`, `README.md`, and `NOTICE` to reflect the multi-tool suite including `research-visualize` and vendored `vendor/demolab/` attribution.
+- Updated `skills/ROUTING.md`, root `SKILL.md`, `README.md`, and `NOTICE` to reflect the multi-tool suite including `research-visualize`.
 - Replaced the dark neon `examples/showcase/index.html` deck with the subtractive `#FFFFFF` benchmark deck.
-- Updated the npx installer (`bin/install.js`) and package metadata to `0.4.0` so installation includes `vendor/` and all four skills, including `research-visualize`.
 
 ## [0.3.0] - 2026-12-26
 
@@ -77,7 +118,7 @@ Minor SemVer bump — adds a new backwards-compatible skill command (`research-v
 - Roadmap section (Phases 1–4) and optional `sqlite-vec` install docs in `README.md`; `migrate-vectors` and `vector_backend` documentation in `SKILL.md`.
 
 ### Changed
-- Bumped `pra.VERSION` to `0.2.0`. (Note: `pyproject.toml`, `package.json`, and release bin installer are not present in this working tree.)
+- Bumped `pra.VERSION` to `0.2.0`.
 
 ## [0.1.1] - Prior published version
 - Local SQLite storage with brute-force cosine search, mandatory agent-performed embeddings, 16-column extraction export, fail-closed mechanical verification (`verify`), figure/table extraction (`figures.py`), and profile-driven ranking (`ranking.py`).

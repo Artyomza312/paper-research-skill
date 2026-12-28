@@ -52,7 +52,7 @@ description: Build self-contained HTML slide decks with keyboard navigation, sli
 ## Showcase-grade design (default)
 - Use several relevant editorial images across the deck (title, framing, and paper slides), each explained on-image with HTML labels and quiet leader lines.
 - Generated illustrations carry NO numbers or text; labels and values are HTML/SVG overlays. Charts stay exact inline SVG and tables stay native HTML.
-- Keep the light subtractive style from vendored `research-visuals`: white ground, restrained accent, generous white space, no neon or AI-slop chrome.
+- Keep the light subtractive style inspired by `research-visuals`: white ground, restrained accent, generous white space, no neon or AI-slop chrome.
 - Every slide footer is exactly `paper-research-skill` with no extra footer text; slide counter and navigation stay outside the footer.
 - Keyboard navigation, progress bar, print CSS. Render screenshots and inspect every slide before delivery.
 - Benchmark deck is generated through the `research-visualize` path from verified data in `examples/showcase/data.json`.
