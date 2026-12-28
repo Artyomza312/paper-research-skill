@@ -36,33 +36,61 @@ Every numeric claim carries its source, or the build fails closed.
 
 ![Showcase slide deck](examples/readme/slides.gif)
 
-## Install
+## Install (v0.6.0)
+
+Clone the repository and install with exact pinned Python dependencies
+(`setuptools==80.9.0`, `pymupdf==1.26.7`, `numpy==2.3.5`; optional extras:
+`sqlite-vec==0.1.6`, `pytest==8.4.2`, `psutil==7.1.0`):
 
 ```bash
-npx github:Artyomza312/paper-research-skill
+git clone https://github.com/Artyomza312/paper-research-skill.git
+cd paper-research-skill
+python3 -m venv .venv
+.venv/bin/python -m pip install --no-build-isolation ".[vector,test]"
 ```
 
-Five skills install together — `paper-search`, `paper-research`,
-`research-visualize`, `paper-visuals`, `paper-slides` — plus vendored tools
-under `vendor/`. Works with Antigravity, Claude Code, Codex, Gemini and any
-agent that reads `SKILL.md` skills. English-first; Persian papers supported.
+For core runtime only (without optional vector or test extras):
+
+```bash
+.venv/bin/python -m pip install --no-build-isolation .
+```
+
+Five skills live together under `skills/` — `paper-search`, `paper-research`,
+`research-visualize`, `paper-visuals`, `paper-slides` — with zero bundled
+third-party repositories. Works with Antigravity, Claude Code, Codex, Gemini
+and any agent that reads `SKILL.md` skills. English-first; Persian papers
+supported.
+
+To check optional, user-approved, pinned companion tools (read-only; never
+installs automatically):
+
+```bash
+python3 optional_tools.py
+```
+
+See [`OPTIONAL_TOOLS.md`](OPTIONAL_TOOLS.md) for exact upstream commits,
+licenses, and manual install commands.
 
 ## Principles
 
-- **Open-access first.** Legal sources only by default; paywalled papers are
-  labelled `paywalled_no_oa`, never silently bypassed.
+- **Open-access first.** Legal open-access sources only (`openalex`,
+  `semantic_scholar`, `crossref`, `arxiv`, plus fallback `unpaywall` and
+  `core`). Paywalled papers are labelled `paywalled_no_oa`, never bypassed.
+  Unknown or unsupported sources fail closed.
 - **Fail-closed.** Every number traces to a verified chunk/page/DOI, or is
   refused as `Not stated in the paper`.
 - **Honest labels.** Abstract-only and metadata-only papers never yield
   full-text claims.
-- **Local and yours.** SQLite store, provenance manifests, no cloud lock-in.
+- **Local and yours.** SQLite store, provenance manifests, no cloud lock-in,
+  no bundled third-party code.
 
 ## Docs
 
 - Entry point & soul: [`SKILL.md`](SKILL.md)
 - Routing: [`skills/ROUTING.md`](skills/ROUTING.md)
 - Search/download bridge: [`skills/paper-search/SKILL.md`](skills/paper-search/SKILL.md)
-- Vendored tools & licenses: [`vendor/README.md`](vendor/README.md)
+- Optional pinned companion tools: [`OPTIONAL_TOOLS.md`](OPTIONAL_TOOLS.md)
+- Attribution & notices: [`NOTICE`](NOTICE)
 - Showcase deck: [`examples/showcase/index.html`](examples/showcase/index.html)
 
-Apache-2.0. 179 tests passing.
+Apache-2.0.

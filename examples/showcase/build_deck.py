@@ -2,8 +2,7 @@
 """Build the subtractive benchmark showcase deck from examples/showcase/data.json.
 
 Reads verified paper records from examples/showcase/data.json and renders
-examples/showcase/index.html strictly following Google Gemini's vendored
-research-visuals rules (vendor/demolab/skills/research-visuals/SKILL.md):
+examples/showcase/index.html following the subtractive research-visuals rules:
 
 - Uniform pure #FFFFFF ground, #111111 ink, #575B5F secondary text, #D8DCE0 hairlines.
 - Single restrained accent (#0F6B6E), secondary contrast hue (#9A5B13) only where
@@ -1394,7 +1393,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--illustration", type=Path, default=None)
     ap.add_argument(
         "--illustration-note",
-        default="Pure HTML/SVG render following vendor/demolab/skills/research-visuals/SKILL.md. Nano Banana was not used (no GEMINI_API_KEY configured).",
+        default="Pure HTML/SVG render following subtractive research-visuals rules. Nano Banana was not used (no GEMINI_API_KEY configured).",
     )
     args = ap.parse_args(argv)
 

@@ -2,20 +2,15 @@
 """Paper-search automation bridge and adapter for paper-research-skill (search_bridge.py).
 
 Stdlib-first (plus PyMuPDF, already a project dependency) adapter sitting between
-OA-first scholarly search sources / vendored helpers and ``pra.py``.
+OA-first scholarly search sources and ``pra.py``.
 
 Key design guarantees (fail-closed):
 - OA-first sources: OpenAlex, Semantic Scholar, Crossref, arXiv; Unpaywall and CORE
-  are fallback-only.
-- Vendored reuse: drives pure-stdlib ``vendor/paper-lookup/scripts/arxiv_atom.py``
-  and ``openalex_abstract.py`` via subprocess JSON exchange when present (with
-  built-in stdlib fallbacks if absent). Heavy-dependency vendored repos
-  (``paper-search-mcp``, ``arxiv-mcp-server``, ``paperdl``) are intentionally NOT
-  imported on normal paths (see vendor/README.md for dependency, import-time .env,
-  and TLS verify=False findings).
-- Optional Sci-Hub / Google Scholar isolation: NEVER imported or enabled unless
-  ``PAPER_SEARCH_ENABLE_SCIHUB=1`` / ``PAPER_SEARCH_ENABLE_SCHOLAR=1`` is explicitly
-  set; deleting optional vendor folders breaks nothing.
+  are fallback-only. Unknown or unsupported sources fail closed with a generic error.
+- Pure-stdlib parsing: built-in arXiv Atom XML and OpenAlex inverted-index abstract
+  parsers with zero external helper subprocesses. Optional third-party companion
+  tools are documented separately in OPTIONAL_TOOLS.md and detected read-only via
+  optional_tools.py (never installed or imported automatically).
 - Credentials strictly from environment variables (``OPENALEX_API_KEY``,
   ``SEMANTIC_SCHOLAR_API_KEY``, ``CORE_API_KEY``, ``UNPAYWALL_EMAIL``,
   ``CROSSREF_MAILTO``) and never logged or persisted in URLs/manifests/DB rows.
@@ -49,7 +44,6 @@ import os
 import random
 import re
 import sqlite3
-import subprocess
 import sys
 import threading
 import time
@@ -82,11 +76,6 @@ VERSION = "0.1.0"
 MANIFEST_VERSION = "1.0"
 USER_AGENT_BASE = f"paper-research-skill-bridge/{VERSION} (OA-first local research tool)"
 
-REPO_ROOT = Path(__file__).resolve().parent
-VENDOR_PAPER_LOOKUP_SCRIPTS = REPO_ROOT / "vendor" / "paper-lookup" / "scripts"
-ARXIV_ATOM_SCRIPT = VENDOR_PAPER_LOOKUP_SCRIPTS / "arxiv_atom.py"
-OPENALEX_ABSTRACT_SCRIPT = VENDOR_PAPER_LOOKUP_SCRIPTS / "openalex_abstract.py"
-
 DEFAULT_SOURCES: tuple[str, ...] = ("openalex", "semantic_scholar", "crossref", "arxiv")
 ALL_OA_SOURCES: tuple[str, ...] = (
     "openalex",
@@ -96,14 +85,6 @@ ALL_OA_SOURCES: tuple[str, ...] = (
     "unpaywall",
     "core",
 )
-OPTIONAL_GATED_SOURCES: dict[str, str] = {
-    "scihub": "PAPER_SEARCH_ENABLE_SCIHUB",
-    "sci_hub": "PAPER_SEARCH_ENABLE_SCIHUB",
-    "optional-scihub": "PAPER_SEARCH_ENABLE_SCIHUB",
-    "google_scholar": "PAPER_SEARCH_ENABLE_SCHOLAR",
-    "scholar": "PAPER_SEARCH_ENABLE_SCHOLAR",
-    "optional-scholar": "PAPER_SEARCH_ENABLE_SCHOLAR",
-}
 
 SECRET_ENV_VARS: tuple[str, ...] = (
     "OPENALEX_API_KEY",
@@ -353,16 +334,6 @@ def get_env_config(env: Mapping[str, str] | None = None) -> dict[str, str]:
     return out
 
 
-def is_optional_enabled(name: str, env: Mapping[str, str] | None = None) -> bool:
-    """Return True strictly when the opt-in env flag for an optional scraper is '1'."""
-    src = os.environ if env is None else env
-    key = name.strip().lower()
-    env_var = OPTIONAL_GATED_SOURCES.get(key)
-    if env_var is None:
-        return False
-    return src.get(env_var) == "1"
-
-
 def redact_url(url: str | None) -> str:
     """Strip credential/contact query parameter values from a URL before logging/persisting."""
     if not url:
@@ -408,15 +379,6 @@ def _user_agent(env: Mapping[str, str] | None = None) -> str:
     if mailto:
         return f"{USER_AGENT_BASE} (mailto:{mailto})"
     return USER_AGENT_BASE
-
-
-def _minimal_subprocess_env() -> dict[str, str]:
-    """Build a minimal sanitized environment for vendored helper subprocesses."""
-    env: dict[str, str] = {"PATH": os.environ.get("PATH", "")}
-    for k in ("SYSTEMROOT", "LANG", "LC_ALL"):
-        if k in os.environ:
-            env[k] = os.environ[k]
-    return env
 
 
 # ---------------------------------------------------------------------------
@@ -1329,35 +1291,12 @@ class HttpClient:
 
 
 # ---------------------------------------------------------------------------
-# Vendored pure-stdlib script adapters (with stdlib fallbacks)
+# Built-in pure-stdlib parsers (OpenAlex abstracts & arXiv Atom XML)
 # ---------------------------------------------------------------------------
 
 
-def _run_vendor_json_script(
-    script_path: Path, payload: bytes, *, timeout: float = 15.0
-) -> tuple[int, str, str] | None:
-    """Invoke a vendored pure-stdlib script via subprocess exchanging stdin -> JSON stdout.
-
-    Returns ``None`` if the script file does not exist (caller falls back to stdlib).
-    """
-    if not script_path.is_file():
-        return None
-    proc = subprocess.run(
-        [sys.executable, str(script_path), "-"],
-        input=payload,
-        capture_output=True,
-        timeout=timeout,
-        env=_minimal_subprocess_env(),
-    )
-    return (
-        proc.returncode,
-        proc.stdout.decode("utf-8", errors="replace"),
-        proc.stderr.decode("utf-8", errors="replace"),
-    )
-
-
-def _reconstruct_openalex_abstract_fallback(inverted_index: dict[str, list[int]]) -> str:
-    """Pure-stdlib fallback matching vendor/paper-lookup/scripts/openalex_abstract.py."""
+def _reconstruct_openalex_abstract(inverted_index: dict[str, list[int]]) -> str:
+    """Reconstruct an OpenAlex abstract from its inverted index using stdlib only."""
     buckets: dict[int, list[str]] = {}
     for word, positions in inverted_index.items():
         if not isinstance(positions, list):
@@ -1371,34 +1310,21 @@ def _reconstruct_openalex_abstract_fallback(inverted_index: dict[str, list[int]]
 
 
 def reconstruct_openalex_abstracts(works: Sequence[dict[str, Any]]) -> list[str | None]:
-    """Reconstruct OpenAlex abstracts via vendored ``openalex_abstract.py`` (or fallback)."""
+    """Reconstruct OpenAlex abstracts using the built-in pure-stdlib parser."""
     if not works:
         return []
-    need_any = any(isinstance(w.get("abstract_inverted_index"), dict) for w in works)
-    if not need_any:
-        return [None] * len(works)
-    payload = json.dumps({"results": list(works)}).encode("utf-8")
-    res = _run_vendor_json_script(OPENALEX_ABSTRACT_SCRIPT, payload)
-    if res is not None and res[0] == 0:
-        try:
-            data = json.loads(res[1])
-            parsed_works = data.get("works") or []
-            if len(parsed_works) == len(works):
-                return [w.get("abstract") for w in parsed_works]
-        except json.JSONDecodeError:
-            pass
     out: list[str | None] = []
     for w in works:
         idx = w.get("abstract_inverted_index")
         if isinstance(idx, dict) and idx:
-            out.append(_reconstruct_openalex_abstract_fallback(idx) or None)
+            out.append(_reconstruct_openalex_abstract(idx) or None)
         else:
             out.append(None)
     return out
 
 
-def _parse_arxiv_atom_fallback(xml_text: str) -> list[dict[str, Any]]:
-    """Pure-stdlib fallback matching vendor/paper-lookup/scripts/arxiv_atom.py."""
+def _parse_arxiv_atom_text(xml_text: str) -> list[dict[str, Any]]:
+    """Parse an arXiv Atom XML feed using stdlib ElementTree."""
     if xml_text.strip().startswith("Rate exceeded"):
         raise HttpError("arXiv throttling: Rate exceeded.", status=429, retryable=True)
     feed = ET.fromstring(xml_text)
@@ -1445,21 +1371,8 @@ def _parse_arxiv_atom_fallback(xml_text: str) -> list[dict[str, Any]]:
 
 
 def parse_arxiv_atom(xml_bytes: bytes) -> list[dict[str, Any]]:
-    """Parse arXiv Atom XML via vendored ``arxiv_atom.py`` subprocess (or fallback)."""
-    res = _run_vendor_json_script(ARXIV_ATOM_SCRIPT, xml_bytes)
-    if res is not None:
-        rc, out, err = res
-        if rc == 5:
-            raise HttpError("arXiv throttling: Rate exceeded.", status=429, retryable=True)
-        if rc == 3:
-            raise HttpError(f"arXiv error feed: {_collapse_ws(err)}")
-        if rc == 0:
-            try:
-                data = json.loads(out)
-                return list(data.get("entries") or [])
-            except json.JSONDecodeError:
-                pass
-    return _parse_arxiv_atom_fallback(xml_bytes.decode("utf-8", errors="replace"))
+    """Parse arXiv Atom XML using the built-in pure-stdlib parser."""
+    return _parse_arxiv_atom_text(xml_bytes.decode("utf-8", errors="replace"))
 
 
 # ---------------------------------------------------------------------------
@@ -1914,20 +1827,9 @@ def _validate_requested_sources(
         s = raw.strip().lower()
         if not s:
             continue
-        if s in OPTIONAL_GATED_SOURCES:
-            env_var = OPTIONAL_GATED_SOURCES[s]
-            if not is_optional_enabled(s, env):
-                raise PermissionError(
-                    f"Source '{s}' is isolated and disabled by default. "
-                    f"Set {env_var}=1 explicitly to acknowledge opt-in gating."
-                )
-            raise RuntimeError(
-                f"Source '{s}' is not automatically invoked by the OA-first bridge "
-                f"(even with {env_var}=1; see vendor/README.md TLS/isolation notes)."
-            )
         if s not in ALL_OA_SOURCES:
             raise ValueError(
-                f"Unknown source '{s}'. Allowed OA sources: {', '.join(ALL_OA_SOURCES)}."
+                f"Unknown or unsupported source '{s}'. Allowed OA sources: {', '.join(ALL_OA_SOURCES)}."
             )
         if s not in validated:
             validated.append(s)

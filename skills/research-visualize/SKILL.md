@@ -1,26 +1,37 @@
 ---
 name: research-visualize
-description: Visualize stored, verified papers by gathering grounded numbers from paper-research (SQLite / pra.py) and delegating visual and slide creation directly to Google Gemini's vendored research-visuals skill at vendor/demolab/skills/research-visuals/SKILL.md.
+description: Visualize stored, verified papers by gathering grounded numbers from paper-research (SQLite / pra.py) and building subtractive HTML/SVG visuals and slides using built-in visuals.py/slides.py — or optionally delegating to a user-installed google-gemini/demolab research-visuals skill if present.
 ---
 
 # `research-visualize` Command Skill
 
-> Delegates visual craft and slide design directly to Google Gemini's vendored
-> [`research-visuals`](../../vendor/demolab/skills/research-visuals/SKILL.md)
-> skill (`google-gemini/demolab`, Apache-2.0, kept separate inside
-> `vendor/demolab/`). Do **not** invent a competing visual style or override its
-> subtractive rules.
+> Gather verified evidence from [`paper-research`](../paper-research/SKILL.md)
+> (SQLite) and render clean subtractive HTML/SVG visuals and native tables.
+> Uses built-in [`visuals.py`](../../visuals.py) and
+> [`slides.py`](../../slides.py) by default, and optionally delegates visual
+> craft rules to a **user-installed** `google-gemini/demolab` `research-visuals`
+> skill (Apache-2.0) when present.
 
 ## Exact Invocation Path
 
-1. **Read** [`vendor/demolab/skills/research-visuals/SKILL.md`](../../vendor/demolab/skills/research-visuals/SKILL.md)
-   in full and follow every rule in it.
-2. **Only if** an image-generation tool or `GEMINI_API_KEY` is available and a
-   non-numeric illustration, cutout, or map is warranted, also read
-   [`vendor/demolab/skills/research-visuals/references/nano-banana-3.md`](../../vendor/demolab/skills/research-visuals/references/nano-banana-3.md).
-3. If neither an image tool nor `GEMINI_API_KEY` is available, execute the
-   HTML/SVG path of `vendor/demolab/skills/research-visuals/SKILL.md` and state
-   explicitly that Nano Banana was **not** used.
+1. Check read-only whether the user has installed `research-visuals`:
+   ```bash
+   python3 optional_tools.py --tool demolab
+   ```
+   (See [`OPTIONAL_TOOLS.md`](../../OPTIONAL_TOOLS.md) for the pinned upstream
+   commit and manual install instructions. Never download or install it
+   automatically.)
+2. **If `installed` is true:** read the detected `research-visuals/SKILL.md` path
+   reported by `optional_tools.py` in full and follow its subtractive rules.
+   Only if an image-generation tool or `GEMINI_API_KEY` is also available and a
+   non-numeric illustration, cutout, or map is warranted, check its companion
+   `references/nano-banana-3.md` file.
+3. **If `installed` is false (default):** fall back cleanly to the built-in
+   offline helpers [`visuals.py`](../../visuals.py) and
+   [`slides.py`](../../slides.py) (see [`paper-visuals`](../paper-visuals/SKILL.md)
+   and [`paper-slides`](../paper-slides/SKILL.md)), following the subtractive
+   rules below, and state explicitly that the optional `research-visuals` skill
+   and Nano Banana were **not** used.
 
 ## Routing
 
@@ -33,19 +44,20 @@ description: Visualize stored, verified papers by gathering grounded numbers fro
     `examples/showcase/data.json`).
   - Target output directory (for example, `examples/showcase/`).
 - **Outputs:**
-  - Standalone HTML/SVG slides or visual report following
-    `vendor/demolab/skills/research-visuals/SKILL.md`.
+  - Standalone HTML/SVG slides or visual report built with `visuals.py` /
+    `slides.py` (or guided by an optional user-installed `research-visuals`
+    skill).
   - Rendered 2x PNG screenshots (plus a contact sheet when multiple slides exist)
     via headless Chrome for visual inspection.
-  - Optional non-numeric Nano Banana cutout/illustration/map only when the tool
-    or `GEMINI_API_KEY` is actually available (never numbers inside raster images).
+  - Optional non-numeric illustration/cutout/map only when an image tool or
+    `GEMINI_API_KEY` is actually available (never numbers inside raster images).
 - **Relationship to suite tools:**
   - Gets verified evidence from [`paper-research`](../paper-research/SKILL.md) (`pra.py`, `ranking.py`, `figures.py`).
-  - Delegates visual design and craft rules to [`vendor/demolab/skills/research-visuals/SKILL.md`](../../vendor/demolab/skills/research-visuals/SKILL.md).
-  - [`paper-visuals`](../paper-visuals/SKILL.md) (`visuals.py`) and
-    [`paper-slides`](../paper-slides/SKILL.md) (`slides.py`) remain available
-    for offline programmatic SVG/table helpers and fail-closed `MissingSourceError`
-    validation.
+  - Default path uses [`paper-visuals`](../paper-visuals/SKILL.md) (`visuals.py`) and
+    [`paper-slides`](../paper-slides/SKILL.md) (`slides.py`) for offline SVG/table
+    helpers and fail-closed `MissingSourceError` validation.
+  - Optional path uses a user-installed `google-gemini/demolab` `research-visuals`
+    skill detected via `optional_tools.py`.
   - See [`skills/ROUTING.md`](../ROUTING.md) for the full multi-tool map.
 
 ## Step-by-Step Workflow
@@ -60,9 +72,11 @@ description: Visualize stored, verified papers by gathering grounded numbers fro
    - Mark missing metrics explicitly as `n/a` or exclude them from that numeric
      axis. Never plot `0` for missing data and never invent or round silently.
 
-2. **Load Google Gemini's `research-visuals` skill (mandatory).**
-   - Read `vendor/demolab/skills/research-visuals/SKILL.md`.
-   - Apply its subtractive rules verbatim:
+2. **Check optional `research-visuals` skill or use built-in defaults.**
+   - Run `python3 optional_tools.py --tool demolab` (read-only).
+   - If present, read its `SKILL.md` and follow its rules.
+   - Otherwise, use built-in `visuals.py` / `slides.py` and apply the
+     subtractive rules below:
      - **Surface and chrome:** Pure `#FFFFFF` ground by default (`#F5F5F7` soft
        neutral only when helpful; `#0B0D11` matte dark only for keynotes),
        `#111111` ink, `#575B5F` secondary text, `#D8DCE0` hairlines, one
@@ -75,8 +89,8 @@ description: Visualize stored, verified papers by gathering grounded numbers fro
        parentheses, or em dashes.
      - **Exact data vs. generated art:** Put all exact numbers, charts, and
        timelines in standalone HTML/SVG. Keep all tables as native HTML or
-       Markdown (never PNG). Use Nano Banana strictly for non-numeric cutouts,
-       illustrations, or maps. Never bake numbers into generated images.
+       Markdown (never PNG). Restrict any generated imagery to non-numeric
+       cutouts, illustrations, or maps. Never bake numbers into generated images.
 
 3. **Build the visuals / slide deck.**
    - Produce standalone, self-contained HTML with inline CSS and inline SVG
@@ -88,9 +102,6 @@ description: Visualize stored, verified papers by gathering grounded numbers fro
      physical system, and explain each one on-image with HTML labels and quiet
      leader lines. Keep the light subtractive surface and avoid neon/AI-slop
      chrome.
-   - If Nano Banana is used for a non-numeric illustration/cutout, keep it on a
-     matching flat ground (or transparent RGBA cutout with HTML leader lines),
-     verify zero text/numbers appear in its pixels, and inline or ship it cleanly.
    - Every slide footer is exactly `paper-research-skill`; put counters and
      navigation outside the footer and keep DOI/source notes in slide content.
 
@@ -106,14 +117,14 @@ description: Visualize stored, verified papers by gathering grounded numbers fro
 
 5. **Report provenance honestly.**
    - List every paper/DOI/citation used and any excluded `n/a` metrics.
-   - Explicitly report whether Nano Banana was used (and which path: built-in
-     image tool, `vendor/demolab/skills/research-visuals/scripts/nb3.py`, or
-     not used because no tool / `GEMINI_API_KEY` was available).
+   - Explicitly report whether the optional `research-visuals` skill and Nano
+     Banana were used (or that the built-in `visuals.py`/`slides.py` path was
+     used because they were not installed/configured).
 
 ## Guardrails
 
-- **Never mix vendor files into our directories:** always reference
-  `vendor/demolab/skills/research-visuals/SKILL.md` in place.
+- **No auto-installs or bundled third-party code:** never download or install
+  `google-gemini/demolab` automatically.
 - **No invented numbers or silent fallbacks:** missing metrics stay `n/a`.
 - **No numbers inside AI-generated images:** all quantitative data stays in
   HTML/SVG or native HTML/Markdown tables.

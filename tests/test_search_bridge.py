@@ -829,44 +829,26 @@ def test_rate_limiter_spacing_and_retry_after() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 7. Optional-scihub / optional-scholar isolation & deletion simulation
+# 7. Unbundled stdlib-only isolation & fail-closed unknown sources
 # ---------------------------------------------------------------------------
 
 
-def test_optional_scihub_isolation_and_deletion_simulation(tmp_path: Path) -> None:
-    # Normal path never imports sci_hub, google_scholar, paper_search_mcp, or paperdl
-    forbidden = ("sci_hub", "google_scholar", "paper_search_mcp", "paperdl", "arxiv_mcp_server")
+def test_unbundled_isolation_and_unknown_source_fail_closed(tmp_path: Path) -> None:
+    # Normal path never imports optional third-party packages
+    disallowed = ("paper_search_mcp", "paperdl", "arxiv_mcp_server")
     for mod_name in list(sys.modules):
-        assert not any(f in mod_name for f in forbidden), f"Unexpected module loaded: {mod_name}"
+        assert not any(f in mod_name for f in disallowed), f"Unexpected module loaded: {mod_name}"
 
-    # Explicitly requesting scihub or scholar fails closed without env var
-    with pytest.raises(PermissionError, match="PAPER_SEARCH_ENABLE_SCIHUB"):
-        sb.search_topic("cooling", sources=["scihub"], env={})
-    with pytest.raises(PermissionError, match="PAPER_SEARCH_ENABLE_SCHOLAR"):
-        sb.search_topic("cooling", sources=["google_scholar"], env={})
-    # Even with env var set, OA-first bridge refuses automatic invocation
-    with pytest.raises(RuntimeError, match="not automatically invoked"):
-        sb.search_topic("cooling", sources=["scihub"], env={"PAPER_SEARCH_ENABLE_SCIHUB": "1"})
+    # Any unknown or unsupported source fails closed with a generic ValueError
+    for bad_source in ("unknown_source", "custom_scraper", "private_mirror"):
+        with pytest.raises(ValueError, match="Unknown or unsupported source"):
+            sb.search_topic("cooling", sources=[bad_source], env={})
 
-    # Deletion simulation in a temp copy: delete optional-scihub, optional-scholar, and even vendor/paper-lookup
+    # Standalone copy with only pra.py + search_bridge.py works using built-in stdlib parsers
     temp_repo = tmp_path / "repo_copy"
     temp_repo.mkdir()
     shutil.copy2(REPO_ROOT / "pra.py", temp_repo / "pra.py")
     shutil.copy2(REPO_ROOT / "search_bridge.py", temp_repo / "search_bridge.py")
-    shutil.copytree(REPO_ROOT / "vendor" / "paper-search-mcp", temp_repo / "vendor" / "paper-search-mcp")
-    shutil.copytree(REPO_ROOT / "vendor" / "paperdl", temp_repo / "vendor" / "paperdl")
-    # Also copy paper-lookup then remove it in a second check to verify fallback
-    shutil.copytree(REPO_ROOT / "vendor" / "paper-lookup", temp_repo / "vendor" / "paper-lookup")
-
-    # Delete optional folders
-    for rel in (
-        "vendor/paper-search-mcp/optional-scihub",
-        "vendor/paper-search-mcp/optional-scholar",
-        "vendor/paperdl/optional-scihub",
-    ):
-        target = temp_repo / rel
-        if target.exists():
-            shutil.rmtree(target)
 
     check_code = (
         "import sys, search_bridge as sb; "
@@ -875,7 +857,9 @@ def test_optional_scihub_isolation_and_deletion_simulation(tmp_path: Path) -> No
         "<summary>Abs</summary><author><name>A B</name></author></entry></feed>'; "
         "recs = sb.parse_arxiv_atom(xml); "
         "assert recs[0]['arxiv_id'] == '2402.00001'; "
-        "assert not any('sci_hub' in m or 'google_scholar' in m or 'paper_search_mcp' in m for m in sys.modules); "
+        "abs_txt = sb.reconstruct_openalex_abstracts([{'abstract_inverted_index': {'hello': [0], 'world': [1]}}]); "
+        "assert abs_txt == ['hello world']; "
+        "assert not any(x in m for m in sys.modules for x in ('paper_search_mcp', 'paperdl', 'arxiv_mcp_server')); "
         "print('OK')"
     )
     proc = subprocess.run(
@@ -887,18 +871,6 @@ def test_optional_scihub_isolation_and_deletion_simulation(tmp_path: Path) -> No
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.strip() == "OK"
-
-    # Now delete vendor/paper-lookup too — pure stdlib fallbacks keep working
-    shutil.rmtree(temp_repo / "vendor" / "paper-lookup")
-    proc2 = subprocess.run(
-        [sys.executable, "-c", check_code],
-        cwd=str(temp_repo),
-        capture_output=True,
-        text=True,
-        env={"PATH": os.environ.get("PATH", ""), "PYTHONDONTWRITEBYTECODE": "1"},
-    )
-    assert proc2.returncode == 0, proc2.stderr
-    assert proc2.stdout.strip() == "OK"
 
 
 # ---------------------------------------------------------------------------

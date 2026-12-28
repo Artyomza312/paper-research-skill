@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "paper-research-skill"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local, provenance-tracked academic paper research CLI with OA-first search/download bridge, fail-closed verification, configurable ranking, and PDF figure extraction."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -13,8 +13,8 @@ authors = [
   { name = "Amirmahdi Ebrahimi" },
 ]
 dependencies = [
-  "pymupdf",
-  "numpy",
+  "pymupdf==1.26.7",
+  "numpy==2.3.5",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -27,18 +27,18 @@ classifiers = [
 
 [project.optional-dependencies]
 vector = [
-  "sqlite-vec",
+  "sqlite-vec==0.1.6",
 ]
 test = [
-  "pytest",
-  "psutil",
+  "pytest==8.4.2",
+  "psutil==7.1.0",
 ]
 
 [project.scripts]
 pra = "pra:main"
 
 [tool.setuptools]
-py-modules = ["pra", "ranking", "figures", "visuals", "slides", "search_bridge"]
+py-modules = ["pra", "ranking", "figures", "visuals", "slides", "search_bridge", "optional_tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "adversarial"]
